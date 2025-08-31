@@ -1,0 +1,11 @@
+/* src/styles/globals.css */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* eigene Kleinigkeiten / Variablen hier NACH den Tailwind-Direktiven */
+:root {
+  --background: #ffffff;
+}
+
+html, body, #__next { height: 100%; }
