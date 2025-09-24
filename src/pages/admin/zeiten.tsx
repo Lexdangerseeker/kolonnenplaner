@@ -1,175 +1,269 @@
 // src/pages/admin/zeiten.tsx
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { supabase } from "../../lib/supabaseBrowser";
 
-type Item = {
+type Row = {
   id: string;
   datum: string;
-  time_von: string;
-  time_bis: string;
-  pause_min: number;
-  crew_size: number;
-  schnittgut_m3?: number | null;
-  hours: number;
-  ma_sum_hours: number;
-  mitarbeiter_namen?: string[] | null;
-  note?: string | null;
-  created_at: string;
-  einsatz_id?: string | null;
+  baustelle_id: string;
+  persons?: number | null;
+  dauer_hours?: number | null;
+  entsorgung_m3?: number | null;
   baustelle?: { id: string; nummer?: string | null; name?: string | null } | null;
 };
 
-export default function AdminZeiten() {
-  const [from, setFrom] = useState(() => {
-    const d = new Date(); d.setDate(d.getDate() - 14);
-    return d.toISOString().slice(0,10);
-  });
-  const [to, setTo] = useState(() => new Date().toISOString().slice(0,10));
-  const [baustelleId, setBaustelleId] = useState("");
-  const [items, setItems] = useState<Item[]>([]);
-  const [totals, setTotals] = useState<Record<string, any>>({});
-  const [err, setErr] = useState<string | null>(null);
-  const [baus, setBaus] = useState<{id:string; name:string; nummer?: string | null}[]>([]);
+type Agg = {
+  baustelle_id: string;
+  nummer?: string | null;
+  name?: string | null;
+  zeit_h: number;
+  personen: number;
+  m3: number;
+  count: number;
+};
 
-  useEffect(() => {
-    (async ()=>{
-      // Baustellen für Filter
-      const r = await fetch("/api/admin/zeiten/list?from=&to=");
-      if (!r.ok) {
-        const m = await r.json().catch(()=>({}));
-        setErr(m?.error || "Laden fehlgeschlagen");
-        return;
-      }
-      const js = await r.json();
-      const uniq = new Map<string,{id:string;name:string;nummer?:string|null}>();
-      (js.items || []).forEach((it:Item)=>{
-        const id = it.baustelle?.id;
-        if (id && !uniq.has(id)) uniq.set(id, { id, name: it.baustelle?.name || "—", nummer: it.baustelle?.nummer ?? null });
-      });
-      setBaus([...uniq.values()].sort((a,b)=> (a.nummer||"").localeCompare(b.nummer||"") || (a.name||"").localeCompare(b.name||"")));
-    })();
-  },[]);
+function todayISO() {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d.toISOString().slice(0, 10);
+}
+
+export default function AdminZeitenHeute() {
+  const sb = useMemo(() => supabase(), []);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState<string | null>(null);
+  const [rows, setRows] = useState<Row[]>([]);
+  const [agg, setAgg] = useState<Agg[]>([]);
 
   async function load() {
-    setErr(null);
-    const q = new URLSearchParams();
-    if (from) q.set("from", from);
-    if (to) q.set("to", to);
-    if (baustelleId) q.set("baustelle_id", baustelleId);
-    const r = await fetch(`/api/admin/zeiten/list?${q.toString()}`);
-    const js = await r.json();
-    if (!r.ok) { setErr(js?.error || "Fehler beim Laden"); return; }
-    setItems(js.items || []);
-    setTotals(js.totals || {});
-  }
-  useEffect(()=>{ load(); /* eslint-disable-next-line */ }, [from, to, baustelleId]);
+    try {
+      setErr(null);
+      setLoading(true);
 
-  const groups = useMemo(()=>{
-    const g = new Map<string, Item[]>();
-    for (const it of items) {
-      const key = it.baustelle?.id || "—";
-      const arr = g.get(key) || [];
-      arr.push(it);
-      g.set(key, arr);
+      // Alle Arbeitszeit-Einträge HEUTE, inkl. Relation zur Baustelle
+      const { data, error } = await sb
+        .from("einsatz_arbeitszeit")
+        .select(
+          `
+          id,
+          datum,
+          baustelle_id,
+          persons,
+          dauer_hours,
+          entsorgung_m3,
+          baustelle:baustelle_id ( id, nummer, name )
+        `
+        )
+        .eq("datum", todayISO());
+
+      if (error) throw error;
+
+      // Normalisiere baustelle: Array -> erstes Objekt (oder null)
+      const list: Row[] = (data ?? []).map((d: any) => ({
+        ...d,
+        baustelle: Array.isArray(d?.baustelle)
+          ? (d.baustelle[0] ?? null)
+          : (d?.baustelle ?? null),
+      }));
+      setRows(list);
+
+      // Aggregation je Baustelle
+      const map = new Map<string, Agg>();
+      for (const r of list) {
+        const k = r.baustelle_id;
+        const cur = map.get(k) || {
+          baustelle_id: k,
+          nummer: r.baustelle?.nummer ?? null,
+          name: r.baustelle?.name ?? null,
+          zeit_h: 0,
+          personen: 0,
+          m3: 0,
+          count: 0,
+        };
+        cur.zeit_h += Number(r.dauer_hours ?? 0);
+        cur.personen += Number(r.persons ?? 0);
+        cur.m3 += Number(r.entsorgung_m3 ?? 0);
+        cur.count += 1;
+        map.set(k, cur);
+      }
+
+      const a = [...map.values()].sort((A, B) => B.zeit_h - A.zeit_h);
+      setAgg(a);
+    } catch (e: any) {
+      setErr(e?.message || String(e));
+    } finally {
+      setLoading(false);
     }
-    return g;
-  }, [items]);
+  }
+
+  useEffect(() => {
+    load();
+
+    // Echtzeit-Refresh, falls heute Einträge reinkommen/ändern
+    const ch = sb
+      .channel("rt-einsatz-arbeitszeit-heute")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "einsatz_arbeitszeit" },
+        (payload: any) => {
+          const d = (payload?.new?.datum ?? payload?.old?.datum) as string | undefined;
+          if (d === todayISO()) {
+            clearTimeout((load as any).__t);
+            (load as any).__t = setTimeout(load, 250);
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      sb.removeChannel(ch);
+      clearTimeout((load as any).__t);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sb]);
 
   return (
     <main className="p-6 max-w-6xl mx-auto space-y-6">
       <header className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Baustellen-Zeiten</h1>
+        <h1 className="text-2xl font-bold">Statistik · Heute</h1>
         <nav className="text-sm flex gap-3">
-          <Link href="/">Start</Link>
-          <Link href="/admin">Admin</Link>
-          <Link href="/einsaetze">Alle Einsätze</Link>
+          <Link className="underline" href="/">Start</Link>
+          <Link className="underline" href="/baustellen">Baustellen</Link>
+          <Link className="underline" href="/einsaetze">Einsätze</Link>
+          <Link className="underline" href="/einsaetzeMA">Einsätze (MA)</Link>
         </nav>
       </header>
 
-      {err && <div className="text-sm p-2 rounded border bg-red-50">{err}</div>}
-
-      <section className="rounded-xl border p-4">
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="grid gap-1">
-            <span className="text-sm">Von</span>
-            <input className="border rounded px-2 py-1" type="date" value={from} onChange={e=>setFrom(e.target.value)} />
-          </label>
-          <label className="grid gap-1">
-            <span className="text-sm">Bis</span>
-            <input className="border rounded px-2 py-1" type="date" value={to} onChange={e=>setTo(e.target.value)} />
-          </label>
-          <label className="grid gap-1">
-            <span className="text-sm">Baustelle</span>
-            <select className="border rounded px-2 py-1" value={baustelleId} onChange={e=>setBaustelleId(e.target.value)}>
-              <option value="">– alle –</option>
-              {baus.map(b=>(
-                <option key={b.id} value={b.id}>
-                  {(b.nummer ? b.nummer+" · " : "") + b.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <a
-            className="border rounded px-3 py-1"
-            href={`/api/admin/zeiten/export?from=${from}&to=${to}${baustelleId ? `&baustelle_id=${baustelleId}`:""}`}
+      <section className="rounded-xl border">
+        <div className="px-4 py-3 border-b flex items-center justify-between">
+          <div className="font-semibold">
+            Erfasste Arbeitszeiten pro Baustelle ({todayISO()})
+          </div>
+          <button
+            className="text-sm border rounded px-3 py-1 hover:bg-black/5"
+            onClick={() => load()}
+            disabled={loading}
           >
-            Export (CSV)
-          </a>
+            {loading ? "Aktualisiere…" : "Aktualisieren"}
+          </button>
         </div>
-      </section>
 
-      {/* Totals nach Baustelle */}
-      <section className="rounded-xl border p-4">
-        <h2 className="font-semibold mb-3">Summen nach Baustelle</h2>
-        {!Object.keys(totals).length ? (
-          <div className="text-sm opacity-70">Keine Daten im Zeitraum.</div>
-        ) : (
-          <ul className="divide-y rounded border bg-white">
-            {Object.entries(totals).map(([id, t]: any) => (
-              <li key={id} className="p-3 flex items-center justify-between">
-                <div className="text-sm">
-                  <div className="font-medium">
-                    {(t.nummer ? t.nummer + " · " : "") + t.name}
-                  </div>
-                </div>
-                <div className="text-sm">
-                  <span className="mr-4">Std: <strong>{Number(t.hours||0).toFixed(2)}</strong></span>
-                  <span className="mr-4">MA-Std: <strong>{Number(t.ma_hours||0).toFixed(2)}</strong></span>
-                  <span>Schnittgut: <strong>{Number(t.schnitt||0).toFixed(2)} m³</strong></span>
-                </div>
-              </li>
-            ))}
-          </ul>
+        {err && (
+          <div className="p-4 text-sm text-red-700">
+            Fehler: {err}
+          </div>
+        )}
+
+        {!err && loading && (
+          <div className="p-4 text-sm">Lade…</div>
+        )}
+
+        {!err && !loading && agg.length === 0 && (
+          <div className="p-4 text-sm opacity-70">
+            Heute wurden noch keine Arbeitszeiten erfasst.
+          </div>
+        )}
+
+        {!err && !loading && agg.length > 0 && (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-black/5">
+                  <th className="text-left px-3 py-2">Baustelle</th>
+                  <th className="text-right px-3 py-2">Zeit gesamt (h)</th>
+                  <th className="text-right px-3 py-2">Personen gesamt</th>
+                  <th className="text-right px-3 py-2">Schnittgut (m³)</th>
+                  <th className="text-right px-3 py-2 opacity-70"># Einträge</th>
+                </tr>
+              </thead>
+              <tbody>
+                {agg.map((r) => (
+                  <tr key={r.baustelle_id} className="border-t">
+                    <td className="px-3 py-2">
+                      <div className="font-medium">
+                        {r.nummer ? `${r.nummer} · ` : ""}
+                        {r.name ?? "—"}
+                      </div>
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono">
+                      {r.zeit_h.toFixed(2)}
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono">
+                      {r.personen}
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono">
+                      {r.m3.toFixed(2)}
+                    </td>
+                    <td className="px-3 py-2 text-right font-mono opacity-70">
+                      {r.count}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                {(() => {
+                  const sumZeit = agg.reduce((s, x) => s + x.zeit_h, 0);
+                  const sumPers = agg.reduce((s, x) => s + x.personen, 0);
+                  const sumM3 = agg.reduce((s, x) => s + x.m3, 0);
+                  const sumCount = agg.reduce((s, x) => s + x.count, 0);
+                  return (
+                    <tr className="border-t bg-black/5 font-semibold">
+                      <td className="px-3 py-2 text-right">Summe</td>
+                      <td className="px-3 py-2 text-right font-mono">{sumZeit.toFixed(2)}</td>
+                      <td className="px-3 py-2 text-right font-mono">{sumPers}</td>
+                      <td className="px-3 py-2 text-right font-mono">{sumM3.toFixed(2)}</td>
+                      <td className="px-3 py-2 text-right font-mono">{sumCount}</td>
+                    </tr>
+                  );
+                })()}
+              </tfoot>
+            </table>
+          </div>
         )}
       </section>
 
-      {/* Liste gruppiert nach Baustelle */}
-      {[...groups.entries()].map(([bid, arr])=>{
-        const meta = totals[bid] || {};
-        return (
-          <section key={bid} className="rounded-xl border p-4">
-            <h3 className="font-semibold mb-2">
-              {(meta.nummer ? meta.nummer + " · " : "") + (meta.name || "Baustelle")}
-              <span className="text-xs opacity-70 ml-2">({arr.length} Einträge)</span>
-            </h3>
-            <ul className="divide-y rounded border bg-white">
-              {arr.map(r=>(
-                <li key={r.id} className="p-3 grid md:grid-cols-10 gap-2 text-sm">
-                  <div className="md:col-span-2"><strong>{r.datum}</strong></div>
-                  <div>{r.time_von}–{r.time_bis}</div>
-                  <div>Pause {r.pause_min}m</div>
-                  <div>Crew {r.crew_size}</div>
-                  <div>{Number(r.hours||0).toFixed(2)} h</div>
-                  <div>{Number(r.ma_sum_hours||0).toFixed(2)} MA-Std</div>
-                  <div>{r.schnittgut_m3 == null ? "" : `${Number(r.schnittgut_m3).toFixed(2)} m³`}</div>
-                  <div className="md:col-span-2">{Array.isArray(r.mitarbeiter_namen) ? r.mitarbeiter_namen.join(", ") : ""}</div>
-                  <div className="md:col-span-2 opacity-70">{r.note || ""}</div>
-                </li>
-              ))}
-            </ul>
-          </section>
-        );
-      })}
+      {/* Rohdaten-Check (optional klein) */}
+      <section className="rounded-xl border">
+        <div className="px-4 py-3 border-b font-semibold">Rohdaten (heute)</div>
+        {rows.length === 0 ? (
+          <div className="p-4 text-sm opacity-70">Keine Einträge.</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="bg-black/5">
+                  <th className="text-left px-2 py-2">Baustelle</th>
+                  <th className="text-left px-2 py-2">Datum</th>
+                  <th className="text-right px-2 py-2">h</th>
+                  <th className="text-right px-2 py-2">Pers.</th>
+                  <th className="text-right px-2 py-2">m³</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.id} className="border-t">
+                    <td className="px-2 py-2">
+                      {(r.baustelle?.nummer ? `${r.baustelle.nummer} · ` : "") +
+                        (r.baustelle?.name ?? "—")}
+                    </td>
+                    <td className="px-2 py-2">{r.datum}</td>
+                    <td className="px-2 py-2 text-right font-mono">
+                      {Number(r.dauer_hours ?? 0).toFixed(2)}
+                    </td>
+                    <td className="px-2 py-2 text-right font-mono">
+                      {Number(r.persons ?? 0)}
+                    </td>
+                    <td className="px-2 py-2 text-right font-mono">
+                      {Number(r.entsorgung_m3 ?? 0).toFixed(2)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </main>
   );
 }

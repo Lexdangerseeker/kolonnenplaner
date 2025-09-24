@@ -1,420 +1,260 @@
 // src/pages/admin/mitarbeiter.tsx
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { supabase } from "../../lib/supabaseBrowser";
+import AdminNav from "@/components/AdminNav";
 
-const T = {
-  box: "rounded-xl border p-4",
-  lbl: "text-sm font-medium",
-  inp: "border rounded px-2 py-1",
-  btn: "border rounded px-3 py-1 hover:bg-black/5",
-};
-
-type K = any;
-type M = {
+type Mit = {
   id: string;
-  name: string | null;
-  vorname: string;
-  nachname: string | null;
-  kolonne_id: string | null;
-  user_id: string | null;
-  pin_plain: string | null;
-  active: boolean;
+  name?: string | null;
+  nachname?: string | null;
+  aktiv?: boolean | null;
+  pin?: string | null;      // nur wenn includePin=1
+  online?: boolean;
+  last_seen?: string | null;
 };
 
-function MitarbeiterForm({
-  kolonnen,
-  onCreated,
-}: {
-  kolonnen: K[];
-  onCreated?: () => void;
-}) {
-  const [vorname, setVorname] = useState("");
-  const [nachname, setNachname] = useState("");
-  const [kolonneId, setKolonneId] = useState<string>("");
-  const [pin, setPin] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (!kolonneId && kolonnen?.[0]?.id) setKolonneId(kolonnen[0].id);
-  }, [kolonnen, kolonneId]);
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!vorname.trim()) return alert("Vorname ist Pflicht.");
-    if (!/^\d{4}$/.test(pin)) return alert("PIN muss 4-stellig sein.");
-    setBusy(true);
-    try {
-      const resp = await fetch("/api/admin/mitarbeiter/create", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          vorname: vorname.trim(),
-          nachname: nachname.trim(),
-          kolonne_id: kolonneId || null,
-          pin,
-        }),
-      });
-      const js = await resp.json();
-      if (!resp.ok) throw new Error(js?.error || "Fehler beim Anlegen.");
-      setVorname("");
-      setNachname("");
-      setPin("");
-      onCreated?.();
-    } catch (e: any) {
-      alert(e?.message || String(e));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <form onSubmit={submit} className="flex gap-2 items-end flex-wrap">
-      <label className="grid gap-1">
-        <span className={T.lbl}>Vorname*</span>
-        <input className={T.inp} value={vorname} onChange={(e) => setVorname(e.target.value)} />
-      </label>
-      <label className="grid gap-1">
-        <span className={T.lbl}>Nachname</span>
-        <input className={T.inp} value={nachname} onChange={(e) => setNachname(e.target.value)} />
-      </label>
-      <label className="grid gap-1">
-        <span className={T.lbl}>Kolonne</span>
-        <select className={T.inp} value={kolonneId} onChange={(e) => setKolonneId(e.target.value)}>
-          <option value="">– keine –</option>
-          {kolonnen.map((k: any) => (
-            <option key={k.id} value={k.id}>
-              {k.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="grid gap-1">
-        <span className={T.lbl}>PIN (4-stellig)</span>
-        <input
-          className={T.inp + " tracking-widest"}
-          value={pin}
-          onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 4))}
-          placeholder="••••"
-          inputMode="numeric"
-        />
-      </label>
-      <button className={T.btn} type="submit" disabled={busy}>
-        {busy ? "Speichere…" : "Mitarbeiter anlegen"}
-      </button>
-    </form>
-  );
+function fmtRel(iso?: string | null) {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  const diff = Date.now() - d.getTime();
+  const s = Math.round(diff / 1000);
+  if (s < 60) return `${s}s`;
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m}m`;
+  const h = Math.round(m / 60);
+  return `${h}h`;
 }
 
-function MitarbeiterList({
-  items,
-  kolonnen,
-  online,
-  onReload,
-  setMsg,
-}: {
-  items: M[];
-  kolonnen: K[];
-  online: any[];
-  onReload: () => Promise<void> | void;
-  setMsg: (s: string | null) => void;
-}) {
-  const [editId, setEditId] = useState<string | null>(null);
-  const [draft, setDraft] = useState<Record<string, any>>({});
+export default function AdminMitarbeiterPage() {
+  const [items, setItems] = useState<Mit[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [err, setErr] = useState<string | null>(null);
+  const [q, setQ] = useState("");
+  const [showPin, setShowPin] = useState<Record<string, boolean>>({});
+  const [editPin, setEditPin] = useState<Record<string, string>>({});
 
-  function isOnline(m: M) {
-    return online.some(
-      (o) =>
-        (o.user_id && m.user_id && o.user_id === m.user_id) ||
-        (!m.user_id && o.name && o.name === (m.name || `${m.vorname} ${m.nachname ?? ""}`.trim())),
-    );
-  }
-
-  function startEdit(m: M) {
-    setEditId(m.id);
-    setDraft({
-      id: m.id,
-      name: m.name ?? "",
-      vorname: m.vorname ?? "",
-      nachname: m.nachname ?? "",
-      kolonne_id: m.kolonne_id ?? "",
-      active: !!m.active,
-      pin: "", // leer = PIN unverändert
-    });
-  }
-  function cancel() {
-    setEditId(null);
-    setDraft({});
-  }
-
-  async function save() {
-    if (!editId) return;
+  async function load() {
+    setErr(null);
+    setLoading(true);
     try {
-      const body: any = {
-        id: editId,
-        vorname: draft.vorname,
-        nachname: draft.nachname || null,
-        name: draft.name || `${draft.vorname} ${draft.nachname ?? ""}`.trim(),
-        kolonne_id: draft.kolonne_id || null,
-        active: !!draft.active,
-      };
-      if (draft.pin && /^\d{4}$/.test(draft.pin)) body.pin = draft.pin;
+      const url = `/api/admin/mitarbeiter?includePin=1&presenceWindowMin=2`;
+      const r = await fetch(url, { cache: "no-store" });
+      const js = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(js?.error || "Fehler beim Laden");
+      const list: Mit[] = Array.isArray(js.items) ? js.items : [];
+      setItems(list);
 
-      const resp = await fetch("/api/admin/mitarbeiter/update", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const js = await resp.json();
-      if (!resp.ok) throw new Error(js?.error || "Update fehlgeschlagen.");
-      setMsg("Mitarbeiter gespeichert.");
-      setEditId(null);
-      setDraft({});
-      await onReload();
+      // Pins in Editfelder spiegeln
+      const p: Record<string, string> = {};
+      list.forEach((m) => { p[m.id] = String(m.pin ?? ""); });
+      setEditPin(p);
     } catch (e: any) {
-      setMsg(e?.message || String(e));
+      setErr(e?.message || String(e));
+      setItems([]);
+    } finally {
+      setLoading(false);
     }
   }
 
-  async function remove(id: string) {
-    if (!confirm("Mitarbeiter wirklich löschen?")) return;
+  async function savePin(id: string) {
     try {
-      const resp = await fetch("/api/admin/mitarbeiter/delete", {
+      const pin = (editPin[id] ?? "").trim();
+      const r = await fetch("/api/admin/mitarbeiter/update", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, pin }),
+      });
+      const js = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(js?.error || "Speichern fehlgeschlagen");
+      await load();
+    } catch (e: any) {
+      alert(e?.message || String(e));
+    }
+  }
+
+  async function toggleAktiv(id: string, aktiv: boolean) {
+    try {
+      const r = await fetch("/api/admin/mitarbeiter/update", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id, aktiv }),
+      });
+      const js = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(js?.error || "Status ändern fehlgeschlagen");
+      await load();
+    } catch (e: any) {
+      alert(e?.message || String(e));
+    }
+  }
+
+  async function deleteMit(id: string) {
+    if (!confirm("Diesen Mitarbeiter wirklich löschen?")) return;
+    try {
+      const r = await fetch("/api/admin/mitarbeiter/delete", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id }),
       });
-      const js = await resp.json();
-      if (!resp.ok) throw new Error(js?.error || "Löschen fehlgeschlagen.");
-      setMsg("Mitarbeiter gelöscht.");
-      await onReload();
+      const js = await r.json().catch(() => ({}));
+      if (!r.ok) {
+        // 409 = verknüpfte Daten (FK)
+        if (r.status === 409) {
+          alert(js?.error || "Mitarbeiter kann nicht gelöscht werden. Bitte erst verknüpfte Daten entfernen oder Mitarbeiter inaktiv setzen.");
+          return;
+        }
+        throw new Error(js?.error || "Löschen fehlgeschlagen");
+      }
+      await load();
     } catch (e: any) {
-      setMsg(e?.message || String(e));
+      alert(e?.message || String(e));
     }
   }
 
-  if (!items?.length) {
-    return <div className="text-sm opacity-70">Noch keine Mitarbeiter vorhanden.</div>;
-  }
-
-  return (
-    <ul className="divide-y">
-      {items.map((m) => {
-        const editing = editId === m.id;
-        const dot = isOnline(m) ? "bg-green-500" : "bg-red-500";
-        const kName = kolonnen.find((k: any) => k.id === m.kolonne_id)?.name;
-
-        if (!editing) {
-          return (
-            <li
-              key={m.id}
-              className="py-2 flex flex-col md:flex-row md:items-center md:justify-between gap-2"
-            >
-              <div className="flex items-center gap-2">
-                <span className={`inline-block w-2.5 h-2.5 rounded-full ${dot}`} />
-                <span className="font-medium">
-                  {m.vorname} {m.nachname || m.name}
-                </span>
-                {kName ? <span className="opacity-70 text-sm">· Kolonne {kName}</span> : null}
-                {m.active === false ? (
-                  <span className="ml-2 text-xs px-2 py-0.5 border rounded">inaktiv</span>
-                ) : null}
-              </div>
-
-              <div className="flex-1 md:text-right text-xs opacity-80">
-                PIN: <code>{m.pin_plain ?? "—"}</code>
-                {m.pin_plain ? (
-                  <button
-                    className="ml-2 underline"
-                    onClick={() => navigator.clipboard?.writeText(m.pin_plain!)}
-                    title="In die Zwischenablage kopieren"
-                    type="button"
-                  >
-                    kopieren
-                  </button>
-                ) : null}
-              </div>
-
-              <div className="flex gap-2">
-                <button className={T.btn} onClick={() => startEdit(m)}>
-                  Bearbeiten
-                </button>
-                <button className={T.btn + " text-red-600"} onClick={() => remove(m.id)}>
-                  Löschen
-                </button>
-              </div>
-            </li>
-          );
-        }
-
-        return (
-          <li key={m.id} className="py-2 space-y-2">
-            <div className="grid md:grid-cols-3 gap-2">
-              <label className="grid gap-1">
-                <span className="text-sm opacity-70">Name (Anzeige)</span>
-                <input
-                  className={T.inp}
-                  value={draft.name || ""}
-                  onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                />
-              </label>
-              <label className="grid gap-1">
-                <span className="text-sm opacity-70">Vorname</span>
-                <input
-                  className={T.inp}
-                  value={draft.vorname || ""}
-                  onChange={(e) => setDraft({ ...draft, vorname: e.target.value })}
-                />
-              </label>
-              <label className="grid gap-1">
-                <span className="text-sm opacity-70">Nachname</span>
-                <input
-                  className={T.inp}
-                  value={draft.nachname || ""}
-                  onChange={(e) => setDraft({ ...draft, nachname: e.target.value })}
-                />
-              </label>
-
-              <label className="grid gap-1">
-                <span className="text-sm opacity-70">Kolonne</span>
-                <select
-                  className={T.inp}
-                  value={draft.kolonne_id || ""}
-                  onChange={(e) => setDraft({ ...draft, kolonne_id: e.target.value })}
-                >
-                  <option value="">– keine –</option>
-                  {kolonnen.map((k: any) => (
-                    <option key={k.id} value={k.id}>
-                      {k.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-
-              <label className="grid gap-1">
-                <span className="text-sm opacity-70">Status</span>
-                <select
-                  className={T.inp}
-                  value={draft.active ? "1" : "0"}
-                  onChange={(e) => setDraft({ ...draft, active: e.target.value === "1" })}
-                >
-                  <option value="1">aktiv</option>
-                  <option value="0">inaktiv</option>
-                </select>
-              </label>
-
-              <label className="grid gap-1">
-                <span className="text-sm opacity-70">Neuer PIN (optional)</span>
-                <input
-                  className={T.inp + " tracking-widest"}
-                  value={draft.pin || ""}
-                  onChange={(e) =>
-                    setDraft({ ...draft, pin: e.target.value.replace(/\D/g, "").slice(0, 4) })
-                  }
-                  placeholder="••••"
-                  inputMode="numeric"
-                />
-              </label>
-            </div>
-
-            <div className="flex gap-2">
-              <button className={T.btn} onClick={save}>
-                Speichern
-              </button>
-              <button className={T.btn} onClick={cancel}>
-                Abbrechen
-              </button>
-            </div>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
-export default function AdminMitarbeiterPage() {
-  const sb = useMemo(() => supabase(), []);
-  const [msg, setMsg] = useState<string | null>(null);
-  const [kolonnen, setKolonnen] = useState<K[]>([]);
-  const [items, setItems] = useState<M[]>([]);
-  const [online, setOnline] = useState<any[]>([]);
-
-  async function loadAll() {
-    const [k, m] = await Promise.all([
-      sb.from("kolonne").select("id, name").order("name"),
-      sb.from("mitarbeiter").select("id, name, vorname, nachname, kolonne_id, user_id, pin_plain, active").order("vorname"),
-    ]);
-    if (!k.error) setKolonnen(k.data || []);
-    if (!m.error) setItems((m.data || []) as any);
-  }
-
   useEffect(() => {
-    loadAll();
+    load().catch(() => {});
+    const t = setInterval(load, 15_000); // Präsenz 15s refresh
+    return () => clearInterval(t);
   }, []);
 
-  // Presence nur lesen (grün/rot)
-  useEffect(() => {
-    const key = "admin-" + Math.random().toString(36).slice(2, 10);
-    const ch = sb.channel("presence:ma", { config: { presence: { key } } });
-
-    ch.on("presence", { event: "sync" }, () => {
-      const state = ch.presenceState() as Record<string, any[]>;
-      const list: any[] = [];
-      Object.values(state).forEach((arr) => arr.forEach((meta) => list.push(meta)));
-      setOnline(
-        list.map((m) => ({
-          name: m.name ?? "Unbekannt",
-          user_id: m.user_id ?? null,
-          kolonne_id: m.kolonne_id ?? null,
-          at: m.at ?? null,
-        })),
-      );
-    });
-
-    ch.subscribe();
-
-    // kleines Lebenszeichen senden (optional)
-    const tick = setInterval(() => ch.track({ at: new Date().toISOString(), role: "admin" }), 25_000);
-
-    return () => {
-      clearInterval(tick);
-      sb.removeChannel(ch);
-    };
-  }, [sb]);
+  const filtered = useMemo(() => {
+    const s = q.trim().toLowerCase();
+    if (!s) return items;
+    return items.filter((m) =>
+      [m.name ?? "", m.nachname ?? ""].some((v) => v.toLowerCase().includes(s))
+    );
+  }, [items, q]);
 
   return (
     <main className="p-6 max-w-6xl mx-auto space-y-6">
-      <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Admin · Mitarbeiter</h1>
-        <nav className="text-sm flex gap-3 opacity-80">
-          <Link href="/admin">Admin</Link>
-          <Link href="/admin/baustellen">Baustellen</Link>
-          <Link href="/einsaetzeMA">Einsätze MA</Link>
-        </nav>
-      </div>
+      <header className="flex items-center justify-between flex-wrap gap-3">
+        <h1 className="text-2xl font-bold">Mitarbeiter</h1>
+        <AdminNav />
+      </header>
 
-      {msg && <div className="text-sm p-2 rounded border bg-yellow-50">{msg}</div>}
+      <section className="rounded-xl border">
+        <div className="px-4 py-3 border-b flex flex-wrap gap-3 items-end">
+          <div className="font-semibold">Liste</div>
+          <div className="ml-auto flex items-center gap-2">
+            <input
+              className="border rounded px-2 py-1 text-sm"
+              placeholder="Suchen (Name/Nachname)…"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+            />
+            <button className="border rounded px-3 py-1 text-sm" onClick={load} disabled={loading}>
+              {loading ? "Aktualisiere…" : "Aktualisieren"}
+            </button>
+          </div>
+        </div>
 
-      <section className={T.box}>
-        <h2 className="font-semibold mb-3">Mitarbeiter anlegen</h2>
-        <MitarbeiterForm
-          kolonnen={kolonnen}
-          onCreated={async () => {
-            setMsg("Mitarbeiter angelegt.");
-            await loadAll();
-          }}
-        />
-      </section>
+        {err && <div className="p-4 text-sm text-red-700">Fehler: {err}</div>}
+        {!err && loading && <div className="p-4 text-sm">Lade…</div>}
+        {!err && !loading && filtered.length === 0 && (
+          <div className="p-4 text-sm opacity-70">Keine Einträge.</div>
+        )}
 
-      <section className={T.box}>
-        <h2 className="font-semibold mb-3">Mitarbeiter · Liste</h2>
-        <MitarbeiterList
-          items={items}
-          kolonnen={kolonnen}
-          online={online}
-          onReload={loadAll}
-          setMsg={setMsg}
-        />
+        {!err && !loading && filtered.length > 0 && (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="bg-black/5">
+                  <th className="text-left px-3 py-2">Online</th>
+                  <th className="text-left px-3 py-2">Name</th>
+                  <th className="text-left px-3 py-2">Nachname</th>
+                  <th className="text-left px-3 py-2">PIN</th>
+                  <th className="text-left px-3 py-2">Status</th>
+                  <th className="text-right px-3 py-2">Aktionen</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((m) => (
+                  <tr key={m.id} className="border-t align-top">
+                    {/* Online-Ampel */}
+                    <td className="px-3 py-2">
+                      <span
+                        title={m.last_seen ? `zuletzt vor ${fmtRel(m.last_seen)}` : "—"}
+                        className={`inline-block w-3 h-3 rounded-full ${m.online ? "bg-green-500" : "bg-gray-300"}`}
+                      />
+                    </td>
+
+                    {/* Name */}
+                    <td className="px-3 py-2">{m.name ?? "—"}</td>
+                    <td className="px-3 py-2">{m.nachname ?? "—"}</td>
+
+                    {/* PIN anzeigen/ändern */}
+                    <td className="px-3 py-2">
+                      <div className="flex items-center gap-2">
+                        <input
+                          className="border rounded px-2 py-1 text-sm font-mono w-28"
+                          type={showPin[m.id] ? "text" : "password"}
+                          value={editPin[m.id] ?? ""}
+                          onChange={(e) =>
+                            setEditPin((s) => ({ ...s, [m.id]: e.target.value.replace(/\D/g, "").slice(0, 4) }))
+                          }
+                          placeholder="****"
+                        />
+                        <button
+                          className="border rounded px-2 py-1 text-xs"
+                          onClick={() => setShowPin((s) => ({ ...s, [m.id]: !s[m.id] }))}
+                        >
+                          {showPin[m.id] ? "verbergen" : "zeigen"}
+                        </button>
+                        <button className="border rounded px-2 py-1 text-xs" onClick={() => savePin(m.id)}>
+                          Speichern
+                        </button>
+                      </div>
+                    </td>
+
+                    {/* Aktiv/Inaktiv + Button */}
+                    <td className="px-3 py-2">
+                      <div className="flex items-center gap-2">
+                        <span
+                          className={`px-2 py-0.5 rounded text-xs ${
+                            m.aktiv ? "bg-green-100 text-green-800" : "bg-gray-200 text-gray-700"
+                          }`}
+                        >
+                          {m.aktiv ? "aktiv" : "inaktiv"}
+                        </span>
+                        <button
+                          className="border rounded px-2 py-1 text-xs"
+                          onClick={() => toggleAktiv(m.id, !m.aktiv)}
+                          title={m.aktiv ? "Inaktiv setzen" : "Aktivieren"}
+                        >
+                          {m.aktiv ? "Inaktiv setzen" : "Aktivieren"}
+                        </button>
+                      </div>
+                    </td>
+
+                    {/* Aktionen */}
+                    <td className="px-3 py-2">
+                      <div className="flex items-center gap-2 justify-end">
+                        <Link className="underline" href={`/admin/mitarbeiter?id=${m.id}`}>
+                          Öffnen
+                        </Link>
+                        <Link className="underline" href={`/admin/mitarbeiter_edit?id=${m.id}`}>
+                          Bearbeiten
+                        </Link>
+                        <button
+                          className="border rounded px-2 py-1 text-xs text-red-700"
+                          onClick={() => deleteMit(m.id)}
+                        >
+                          Löschen
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr className="border-t bg-black/5">
+                  <td className="px-3 py-2 text-right font-semibold" colSpan={6}>
+                    Gesamt: {filtered.length}
+                  </td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
       </section>
     </main>
   );

@@ -205,6 +205,10 @@ export default function AdminClient() {
   const [sumTotal, setSumTotal] = useState<number>(0);
   const [sumPerSite, setSumPerSite] = useState<Array<{ baustelle_id:string; name:string; nummer:string|null; ma_std:number }>>([]);
 
+  // <<< neu: Generator-UI
+  const [genDays, setGenDays] = useState<number>(60);
+  // >>> end neu
+
   /* ---------- Loader ---------- */
   async function loadKolonnen() {
     const { data } = await sb.from("kolonne").select("id, name").order("name");
@@ -260,7 +264,8 @@ export default function AdminClient() {
     e.preventDefault();
     setMsg(null); setLoading(true);
     try {
-      const { error } = await sb.from("baustelle").insert({
+      // mit .select('id') damit wir die ID für den Generator haben
+      const ins = await sb.from("baustelle").insert({
         name: bName.trim(),
         adresse: bAdr.trim() || null,
         plz: bPlz.trim() || null,
@@ -271,10 +276,32 @@ export default function AdminClient() {
         rhythm_days: bRhythm === "" || bRhythm == null ? null : Number(bRhythm),
         start_date: bStart,
         aktiv: true,
-      });
-      if (error) throw error;
-      setBName(""); setBAdr(""); setBPlz(""); setBOrt(""); setBProjekt(""); setBKunde(""); setBDurch(""); setBRhythm(""); setBStart(todayISO()); setShowStart(false);
+      }).select("id").single();
+
+      if (ins.error) throw ins.error;
+
+      // Formular resetten
+      setBName(""); setBAdr(""); setBPlz(""); setBOrt("");
+      setBProjekt(""); setBKunde(""); setBDurch(""); setBRhythm("");
+      setBStart(todayISO()); setShowStart(false);
+
       setMsg("Baustelle angelegt.");
+
+      // <<< neu: falls Rhythmus & Starttermin gesetzt -> fragen & Turnus erzeugen
+      const siteId = String(ins.data?.id || "");
+      const rhythmOk = typeof bRhythm === "number" && bRhythm > 0;
+      const startOk = !!bStart;
+
+      if (siteId && rhythmOk && startOk) {
+        const want = confirm("Rhythmus erkannt. Soll jetzt automatisch der nächste geplante Einsatz erzeugt werden?");
+        if (want) {
+          const resp = await fetch(`/api/admin/einsaetze/generate?site=${encodeURIComponent(siteId)}&daysForward=${genDays}`);
+          const js = await resp.json();
+          if (!resp.ok) throw new Error(js?.error || "Generator-Fehler");
+          setMsg(`Turnus erzeugt: ${js.created?.length || 0} Einsatz(e) hinzugefügt.`);
+        }
+      }
+      // >>> end neu
     } catch (err:any) { setMsg("Fehler: " + (err.message || String(err))); }
     finally { setLoading(false); }
   }
@@ -284,6 +311,38 @@ export default function AdminClient() {
     <main className="p-6 max-w-6xl mx-auto space-y-6">
       <h1 className="text-2xl font-bold">Admin · Kolonnenplanung</h1>
       {msg && <div className="text-sm p-2 rounded border bg-yellow-50">{msg}</div>}
+
+      {/* <<< neu: Turnus erzeugen / auffüllen */}
+      <section className={T.box}>
+        <h2 className="font-semibold mb-3">Turnus erzeugen / auffüllen</h2>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="grid gap-1">
+            <span className={T.lbl}>Zeitraum vorwärts (Tage)</span>
+            <input type="number" min={1} max={180} className={T.inp} value={genDays} onChange={(e)=>setGenDays(Math.max(1, Math.min(180, parseInt(e.target.value||"60", 10))))}/>
+          </label>
+          <button
+            className={T.btn}
+            type="button"
+            onClick={async ()=> {
+              try {
+                const resp = await fetch(`/api/admin/einsaetze/generate?daysForward=${genDays}`);
+                const js = await resp.json();
+                if (!resp.ok) throw new Error(js?.error || "Fehler beim Generieren.");
+                setMsg(`Erstellt: ${js.created?.length || 0}, übersprungen: ${js.skipped?.length || 0}`);
+              } catch(e:any) {
+                setMsg(e?.message || String(e));
+              }
+            }}
+          >
+            Für alle aktiven Baustellen erzeugen
+          </button>
+        </div>
+        <p className="text-xs opacity-70 mt-2">
+          Erzeugt pro Baustelle genau den nächsten geplanten Einsatz auf Basis von <code>last erledigt</code> → <code>start_date</code> → <code>heute</code> und <code>rhythm_days</code>.
+          Bereits offene/geplante Einsätze werden nicht dupliziert.
+        </p>
+      </section>
+      {/* >>> end neu */}
 
       {/* Kolonne anlegen */}
       <section className={T.box}>
@@ -323,7 +382,7 @@ export default function AdminClient() {
             </label>
           </div>
           <div className="grid gap-1">
-            <span className={T.lbl}>Starttermin</span>
+            <span className={T.lbl}>Starttermin (letzte Bearbeitung)</span>
             {!showStart ? (
               <button type="button" className={T.btn} onClick={()=>setShowStart(true)} title="Starttermin setzen">Starttermin setzen</button>
             ) : (

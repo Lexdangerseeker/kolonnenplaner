@@ -1,5 +1,4 @@
-﻿// src/components/EinsaetzeClient.tsx
-import React, { useEffect, useMemo, useState } from "react";
+﻿import React, { useEffect, useMemo, useState } from "react";
 import { supabase } from "../lib/supabaseBrowser";
 
 /* -------- Helpers -------- */
@@ -31,8 +30,9 @@ function statusColor(status: string, dateISO: string) {
   return C.green;
 }
 
-/* Kürzel-Definitionen für Checkboxen */
-const WORK_FIELDS: Array<{ key: keyof any; label: string; title: string }> = [
+/* Kürzel-Definitionen für Checkboxen
+   Keys jetzt strikt als string-Literals, kein `symbol` mehr. */
+const WORK_FIELDS = [
   { key: "work_rs", label: "RS", title: "Rasenschnitt" },
   { key: "work_hs", label: "HS", title: "Heckenschnitt" },
   { key: "work_ss", label: "SS", title: "Strauchschnitt" },
@@ -41,7 +41,9 @@ const WORK_FIELDS: Array<{ key: keyof any; label: string; title: string }> = [
   { key: "work_l", label: "L", title: "Laub" },
   { key: "work_wk", label: "WK", title: "Wildkraut / Unkraut" },
   { key: "work_muell", label: "M", title: "Müll" },
-];
+] as const;
+
+type WorkKey = typeof WORK_FIELDS[number]["key"];
 
 export default function EinsaetzeClient() {
   const sb = useMemo(() => supabase(), []);
@@ -52,7 +54,6 @@ export default function EinsaetzeClient() {
   const [savingId, setSavingId] = useState<string | null>(null);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  /* -------- Loaders -------- */
   async function loadKolonnen() {
     const { data, error } = await sb
       .from("kolonne")
@@ -63,7 +64,6 @@ export default function EinsaetzeClient() {
 
   async function load() {
     setErr(null);
-    // nur offene / geplante Einsätze, älteste zuerst (inkl. Überfällige)
     const { data, error } = await sb
       .from("einsatz")
       .select(
@@ -78,7 +78,7 @@ export default function EinsaetzeClient() {
       .neq("status", "erledigt")
       .order("datum", { ascending: true })
       .order("time_von", { ascending: true })
-      .limit(100); // genug für die Übersicht
+      .limit(100);
     if (error) {
       setErr(error.message);
       return;
@@ -90,7 +90,6 @@ export default function EinsaetzeClient() {
       time_bis: toHM(r.time_bis),
     }));
     setAll(mapped);
-    // falls keine explizite Auswahl -> den dringendsten nehmen
     if (!selectedId && mapped[0]) setSelectedId(mapped[0].id);
   }
 
@@ -108,14 +107,13 @@ export default function EinsaetzeClient() {
     return () => {
       sb.removeChannel(ch);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const selected = selectedId
     ? all.find((r) => r.id === selectedId)
     : all[0] || null;
   const rest = selected ? all.filter((r) => r.id !== selected.id) : all;
-  // Pro Baustelle nur den jeweils nächsten offenen Termin
+
   const restNextPerSite = (() => {
     const pick = new Map<string, any>();
     for (const r of rest) {
@@ -131,7 +129,6 @@ export default function EinsaetzeClient() {
         }
       }
     }
-    // hübsch sortieren nach Datum, dann Zeit
     return [...pick.values()].sort(
       (x, y) =>
         (x.datum || "").localeCompare(y.datum || "") ||
@@ -197,7 +194,6 @@ export default function EinsaetzeClient() {
     patchSelected({ datum: next });
   }
 
-  /* -------- Render -------- */
   if (err) return <main className="p-6">Fehler: {err}</main>;
   if (!selected && rest.length === 0)
     return <main className="p-6">Alle Einsätze erledigt 🎉</main>;
@@ -209,13 +205,15 @@ export default function EinsaetzeClient() {
         <div className="text-sm p-2 rounded border bg-yellow-50">{msg}</div>
       )}
 
-      {/* Dringendster Einsatz (große Karte) */}
       {selected && (
         <section
           className="p-4 rounded border bg-white"
           style={{
             borderColor: statusColor(selected.status, selected.datum || ""),
-            boxShadow: `inset 6px 0 0 0 ${statusColor(selected.status, selected.datum || "")}`,
+            boxShadow: `inset 6px 0 0 0 ${statusColor(
+              selected.status,
+              selected.datum || "",
+            )}`,
             background: `${statusColor(selected.status, selected.datum || "")}10`,
           }}
         >
@@ -232,7 +230,6 @@ export default function EinsaetzeClient() {
             {Number(selected.mitarbeiterstunden ?? 0).toFixed(2)} MA-Std
           </div>
 
-          {/* Editfelder */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2 text-sm mb-2">
             <label className="grid gap-1">
               <span className="text-[11px] opacity-70">Datum</span>
@@ -270,7 +267,9 @@ export default function EinsaetzeClient() {
                 max={50}
                 value={selected.crew_size ?? 1}
                 onChange={(e) =>
-                  patchSelected({ crew_size: parseInt(e.target.value || "1") })
+                  patchSelected({
+                    crew_size: parseInt(e.target.value || "1"),
+                  })
                 }
                 className="border rounded px-2 py-1"
               />
@@ -303,18 +302,21 @@ export default function EinsaetzeClient() {
             </label>
           </div>
 
-          {/* Kürzel */}
           <div className="flex flex-wrap gap-2 text-xs mb-2">
             {WORK_FIELDS.map((wf) => (
               <label
-                key={String(wf.key)}
-                className="inline-flex items-center gap-1 border rounded px-2 py-1 bg-white/70"
-              >
+                key={wf.key}
+                className="inline-flex items-center gap-1 border rounded px-2 py-1 bg-white/70"                >
                 <input
                   type="checkbox"
-                  checked={!!selected[wf.key]}
+                  checked={
+                    !!(selected as unknown as Record<string, any>)[wf.key]
+                  }
                   onChange={(e) =>
-                    patchSelected({ [wf.key]: e.target.checked })
+                    patchSelected({ [wf.key]: e.target.checked } as Record<
+                      WorkKey,
+                      boolean
+                    >)
                   }
                 />
                 <span title={wf.title}>{wf.label}</span>
@@ -322,7 +324,6 @@ export default function EinsaetzeClient() {
             ))}
           </div>
 
-          {/* Schnell-Verschieben */}
           <div className="flex flex-wrap gap-2 mb-2">
             <span className="text-xs opacity-70 self-center">Verschieben:</span>
             {[7, 14, 21, 28].map((d) => (
@@ -336,7 +337,6 @@ export default function EinsaetzeClient() {
             ))}
           </div>
 
-          {/* Aktionen */}
           <div className="flex gap-2">
             <button
               onClick={() => save(selected)}
@@ -355,8 +355,6 @@ export default function EinsaetzeClient() {
         </section>
       )}
 
-      {/* Nächste Einsätze (kompakte Liste) */}
-      {/* Nächste Einsätze (kompakte Liste, je Baustelle nur der nächste) */}
       <section>
         <h2 className="font-semibold mb-2">Nächste Einsätze</h2>
         {restNextPerSite.length === 0 ? (

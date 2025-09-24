@@ -1,7 +1,14 @@
 // src/pages/api/ma/logout.ts
-import type { NextApiRequest, NextApiResponse } from "next";
+export const runtime = "nodejs";
 
-// Für PIN-Only-Flow nicht benötigt. Wir geben 404 zurück.
-export default function handler(_req: NextApiRequest, res: NextApiResponse) {
-  return res.status(404).json({ error: "Not used in PIN-only mode." });
+import type { NextApiRequest, NextApiResponse } from "next";
+import { clearSession } from "../../../lib/maAuth";
+
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  if (req.method && req.method !== "POST") {
+    res.setHeader("Allow", "POST");
+    return res.status(405).end();
+  }
+  clearSession(res);
+  return res.status(200).json({ ok: true });
 }
