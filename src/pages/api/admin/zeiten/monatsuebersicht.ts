@@ -1,196 +1,239 @@
-// src/pages/api/admin/zeiten/monatsuebersicht.ts
-import type { NextApiRequest, NextApiResponse } from "next";
-import { getSupabaseAdmin } from "@/lib/supabaseAdmin";
+﻿import type { NextApiRequest, NextApiResponse } from "next";
+import { getSupabaseAdmin } from "../../../../../lib/supabaseAdmin";
 
-type DayRow = { datum: string; wtag: number; feiertag: boolean; soll: number; ist: number };
-type MitarbeiterOut = {
-  ma: { id: string; name: string };
-  monat: string;
-  soll: number;
-  ist: number;
-  delta: number;
-  tage: DayRow[];
-};
+/**
+ * Monatsübersicht (Admin):
+ * - NRW-Feiertage automatisch
+ * - Soll: Mo–Do 8h, Fr 7h, Sa/So 0h, Feiertage auf Mo–Fr wie Wochentag
+ * - Ist: 15-Minuten-Rundung + Winter-Regel (00:00–07:30 zusätzlich, wenn [#winter] in note)
+ * - Antwort pro MA: Summen + tage[] (datum, wtag, feiertag, soll, ist)
+ */
 
-function parseMonth(input?: string): { ym: string; y: number; m: number } {
-  const now = new Date();
-  const m = String(input || "").trim().match(/^(\d{4})-(\d{2})$/);
-  const y = m ? Number(m[1]) : now.getUTCFullYear();
-  const mon = m ? Number(m[2]) : now.getUTCMonth() + 1;
-  return { ym: `${y}-${String(mon).padStart(2, "0")}`, y, m: mon };
+const MIN_PER_Q = 15;
+const WINTER_LIMIT_MIN = 7 * 60 + 30; // 07:30
+
+function toYMD(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+function addDays(d: Date, n: number): Date {
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  x.setDate(x.getDate() + n);
+  return x;
+}
+function parseMonthRange(month: string): { from: string; to: string; days: string[] } {
+  // month: "YYYY-MM"
+  const [Y, M] = month.split("-").map((v) => parseInt(v, 10));
+  const start = new Date(Y, M - 1, 1);
+  const end = new Date(Y, M, 0); // letzter Tag des Monats
+  const days: string[] = [];
+  for (let d = new Date(start); d <= end; d = addDays(d, 1)) days.push(toYMD(d));
+  return { from: toYMD(start), to: toYMD(end), days };
 }
 
-function monthRangeUTC(y: number, m: number) {
-  const start = new Date(Date.UTC(y, m - 1, 1));
-  const end = new Date(Date.UTC(y, m, 0));
-  return { start, end, startISO: start.toISOString().slice(0, 10), endISO: end.toISOString().slice(0, 10) };
+// Ostersonntag (Meeus/Jones/Butcher)
+function easterSunday(year: number): Date {
+  const a = year % 19;
+  const b = Math.floor(year / 100);
+  const c = year % 100;
+  const d = Math.floor(b / 4);
+  const e = b % 4;
+  const f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4);
+  const k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31); // 3=Mrz, 4=Apr
+  const day = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(year, month - 1, day);
 }
-
-function normalizeHM(input?: unknown): string | null {
-  if (input == null) return null;
-  const s = String(input).trim();
-  if (!s) return null;
-  // 7,30 / 7.30 / 7:30 / 730 / 07:30
-  const mComma = s.match(/^(\d{1,2})[,:.](\d{1,2})$/);
-  if (mComma) {
-    const h = Math.min(23, Math.max(0, parseInt(mComma[1], 10)));
-    const m = Math.min(59, Math.max(0, parseInt(mComma[2], 10)));
-    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-  }
-  const mPlain = s.match(/^(\d{1,2})(\d{2})$/);
-  if (mPlain) {
-    const h = Math.min(23, Math.max(0, parseInt(mPlain[1], 10)));
-    const m = Math.min(59, Math.max(0, parseInt(mPlain[2], 10)));
-    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-  }
-  const mColon = s.match(/^(\d{1,2}):(\d{2})$/);
-  if (mColon) {
-    const h = Math.min(23, Math.max(0, parseInt(mColon[1], 10)));
-    const m = Math.min(59, Math.max(0, parseInt(mColon[2], 10)));
-    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
-  }
-  return null;
+function buildNRWHolidays(year: number): Set<string> {
+  const set = new Set<string>();
+  const easter = easterSunday(year);
+  const add = (d: Date) => set.add(toYMD(d));
+  // Bewegliche: Karfreitag(-2), Ostermontag(+1), Christi Himmelfahrt(+39), Pfingstmontag(+50), Fronleichnam(+60)
+  add(addDays(easter, -2));
+  add(addDays(easter, +1));
+  add(addDays(easter, +39));
+  add(addDays(easter, +50));
+  add(addDays(easter, +60));
+  // Feste: Neujahr, Tag der Arbeit, Tag der Dt. Einheit, Allerheiligen, 1.+2. Weihnachtstag
+  add(new Date(year, 0, 1));   // 01.01
+  add(new Date(year, 4, 1));   // 01.05
+  add(new Date(year, 9, 3));   // 03.10
+  add(new Date(year, 10, 1));  // 01.11
+  add(new Date(year, 11, 25)); // 25.12
+  add(new Date(year, 11, 26)); // 26.12
+  return set;
 }
-
-function diffHoursGeneric(start: unknown, ende: unknown, pause: unknown): number {
-  const a = normalizeHM(start);
-  const b = normalizeHM(ende);
-  if (!a || !b) return 0;
-  const [sh, sm] = a.split(":").map((n) => parseInt(n, 10));
-  const [eh, em] = b.split(":").map((n) => parseInt(n, 10));
-  let mins = eh * 60 + em - (sh * 60 + sm);
-  const p = Math.max(0, Math.floor(Number(pause ?? 0)));
-  mins = Math.max(0, mins - p);
-  return Math.max(0, Math.round((mins / 60) * 100) / 100);
+function hmToMin(hm: string | null): number | null {
+  if (hm == null) return null;
+  const s = String(hm).trim().replace(".", ":");
+  const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(s);
+  if (!m) return null;
+  const h = parseInt(m[1], 10), mi = parseInt(m[2], 10);
+  if (Number.isNaN(h) || Number.isNaN(mi)) return null;
+  return h * 60 + mi; // Sekunden ignorieren
 }
-
-// liest generisch mögliche Feldnamen aus einem Row-Objekt
-function getField<T = any>(row: any, names: string[], fallback?: T): T | undefined {
-  for (const n of names) {
-    if (row != null && Object.prototype.hasOwnProperty.call(row, n) && row[n] != null) {
-      return row[n] as T;
-    }
+function roundQuarter(mins: number) {
+  return Math.max(0, Math.round(mins / MIN_PER_Q) * MIN_PER_Q);
+}
+function hasWinterTag(note?: string | null) {
+  if (!note) return false;
+  return /\[#winter\]|\B#winter\b/i.test(note);
+}
+function weekdayYMD(ymd: string): number {
+  // 0=So,1=Mo,...6=Sa
+  const [Y, M, D] = ymd.split("-").map((v) => parseInt(v, 10));
+  return new Date(Y, M - 1, D).getDay();
+}
+function sollFor(ymd: string, feiertage: Set<string>): number {
+  const w = weekdayYMD(ymd); // 0=So,1=Mo,...6=Sa
+  const isFeiertag = feiertage.has(ymd);
+  // Feiertag auf Mo–Fr bekommt Soll entsprechend Wochentag
+  if (w >= 1 && w <= 4) return 8.0; // Mo–Do
+  if (w === 5) return 7.0;          // Fr
+  // Wochenende
+  return 0.0;
+}
+function sollEffective(ymd: string, feiertage: Set<string>): number {
+  const w = weekdayYMD(ymd);
+  const isFeiertag = feiertage.has(ymd);
+  if (w >= 1 && w <= 5 && isFeiertag) {
+    // Feiertag am Werktag: Soll gutgeschrieben (Mo–Do 8, Fr 7)
+    return w === 5 ? 7.0 : 8.0;
   }
-  return fallback;
+  // sonst normales Soll (WE 0)
+  return sollFor(ymd, feiertage);
 }
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  if (req.method !== "GET") { res.setHeader("Allow", "GET"); return res.status(405).end(); }
   try {
+    const monthParam = String(req.query.month || "").trim();
+    const month = /^\d{4}-\d{2}$/.test(monthParam) ? monthParam : toYMD(new Date()).slice(0,7);
+
+    const { from, to, days } = parseMonthRange(month);
+    const year = parseInt(month.slice(0, 4), 10);
+    const feiertage = buildNRWHolidays(year);
+
     const sb = getSupabaseAdmin();
 
-    const { ym, y, m } = parseMonth(String(req.query.month || ""));
-    const { start, end, startISO, endISO } = monthRangeUTC(y, m);
+    // Mitarbeitende (für Namen)
+    const mi = await sb
+      .from("mitarbeiter")
+      .select("id, nachname, vorname");
 
-    // Mitarbeiter laden
-    const maQ = await sb.from("mitarbeiter").select("id, name, nachname").order("nachname", { ascending: true });
-    if (maQ.error) return res.status(500).json({ error: maQ.error.message });
-    const mitarbeiter: Array<{ id: string; name?: string | null; nachname?: string | null }> = maQ.data || [];
+    if (mi.error) return res.status(400).json({ error: mi.error.message });
 
-    // Arbeitszeiten holen – mehrstufige Fallback-Strategie
-    type AZ = Record<string, any>;
-    let azQ = await sb
-      .from("arbeitszeit")
-      .select("mitarbeiter_id, datum, stunden, start_hm, ende_hm, pause_min")
-      .gte("datum", startISO)
-      .lte("datum", endISO);
+    // Arbeitszeit-Einträge im Monat
+    const az = await sb
+      .from("ma_arbeitszeit")
+      .select("*")
+      .gte("datum", from)
+      .lte("datum", to);
 
-    if (azQ.error && (azQ.error.code === "42703" || /does not exist/i.test(azQ.error.message))) {
-      // Versuch 2: time_von/time_bis
-      azQ = await sb
-        .from("arbeitszeit")
-        .select("mitarbeiter_id, datum, stunden, time_von, time_bis, pause_min")
-        .gte("datum", startISO)
-        .lte("datum", endISO);
+    if (az.error) return res.status(400).json({ error: az.error.message });
+
+    // Map Mitarbeiter
+    type MARec = { id: string; nachname?: string; vorname?: string };
+    const maMap = new Map<string, MARec>();
+    (mi.data || []).forEach((m: any) => maMap.set(String(m.id), { id: String(m.id), nachname: m.nachname, vorname: m.vorname }));
+
+    // Vorstruktur pro MA mit allen Tagen (für Soll)
+    type TagRec = { datum: string; wtag: number; feiertag: boolean; soll: number; ist: number };
+    type OutMA = {
+      ma_id: string;
+      nachname?: string;
+      vorname?: string;
+      soll: number;
+      ist: number;
+      delta: number;
+      tage: TagRec[];
+    };
+    const out = new Map<string, OutMA>();
+
+    function ensureMA(ma_id: string): OutMA {
+      if (!out.has(ma_id)) {
+        const base: OutMA = {
+          ma_id,
+          nachname: maMap.get(ma_id)?.nachname || "",
+          vorname: maMap.get(ma_id)?.vorname || "",
+          soll: 0,
+          ist: 0,
+          delta: 0,
+          tage: [],
+        };
+        // alle Tage mit Soll vorbereiten
+        for (const d of days) {
+          const w = weekdayYMD(d);
+          const isF = feiertage.has(d);
+          const s = sollEffective(d, feiertage);
+          base.tage.push({ datum: d, wtag: w, feiertag: isF, soll: s, ist: 0 });
+          base.soll += s;
+        }
+        out.set(ma_id, base);
+      }
+      return out.get(ma_id)!;
     }
 
-    if (azQ.error && (azQ.error.code === "42703" || /does not exist/i.test(azQ.error.message))) {
-      // Versuch 3: alles nehmen und später dynamisch auswerten
-      azQ = await sb
-        .from("arbeitszeit")
-        .select("*")
-        .gte("datum", startISO)
-        .lte("datum", endISO);
-    }
+    // Ist je Tag/Mitarbeiter auf Basis der Einträge
+    const entries = (az.data || []) as any[];
+    for (const r of entries) {
+      const ma_id = String(r.ma_id);
+      const d = String(r.datum);
+      const ma = ensureMA(ma_id);
+      const tag = ma.tage.find(t => t.datum === d);
+      if (!tag) continue;
 
-    if (azQ.error) return res.status(500).json({ error: azQ.error.message });
-    const arbeitszeiten: AZ[] = (azQ.data || []) as AZ[];
+      if (r.art === "arbeit") {
+        const start = hmToMin(r.time_von);
+        const end = hmToMin(r.time_bis);
+        const pause = Number(r.pause_min ?? 0);
+        if (start != null && end != null) {
+          const raw = Math.max(0, end - start);
+          const net = Math.max(0, raw - pause);
+          const netRounded = roundQuarter(net);
 
-    // Feiertage
-    const ftQ = await sb.from("feiertag").select("datum").gte("datum", startISO).lte("datum", endISO);
-    const feiertageSet = new Set<string>((ftQ.error ? [] : (ftQ.data || [])).map((f: any) => String(f.datum)));
+          // Winter-Regel?
+          let weighted = net;
+          if (hasWinterTag(r.note)) {
+            const early = Math.max(0, Math.min(end, WINTER_LIMIT_MIN) - Math.min(start, WINTER_LIMIT_MIN));
+            weighted = net + Math.max(0, early);
+          }
+          const weightedRounded = roundQuarter(weighted);
 
-    // Alle Tage des Monats
-    const tage: string[] = [];
-    for (let d = new Date(start); d <= end; d = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + 1))) {
-      tage.push(d.toISOString().slice(0, 10));
-    }
-
-    // Ist-Index je (MA, Datum)
-    const istMap = new Map<string, Map<string, number>>();
-    for (const r of arbeitszeiten) {
-      const maId = String(
-        getField(r, ["mitarbeiter_id", "ma_id", "user_id", "mitarbeiter", "ma"], "")
-      );
-      const dt = String(getField(r, ["datum", "date", "tag"], ""));
-      if (!maId || !dt) continue;
-
-      let hrs: number | null = null;
-
-      const stunden = getField<number>(r, ["stunden", "hours", "dauer_hours"]);
-      if (typeof stunden === "number" && Number.isFinite(stunden)) {
-        hrs = Math.max(0, Number(stunden));
+          tag.ist += +(weightedRounded / 60).toFixed(2);
+        }
       } else {
-        const startHM = getField<string>(r, ["start_hm", "time_von", "start", "von"]);
-        const endeHM = getField<string>(r, ["ende_hm", "time_bis", "end", "bis"]);
-        const pause = getField<number>(r, ["pause_min", "pause", "pause_minutes"], 0);
-        hrs = diffHoursGeneric(startHM, endeHM, pause);
+        // Urlaub/Krank/Sonstiges zählt nicht zur Ist-Zeit (nur Soll wirksam)
       }
-
-      if (!istMap.has(maId)) istMap.set(maId, new Map());
-      const m2 = istMap.get(maId)!;
-      m2.set(dt, (m2.get(dt) || 0) + (hrs ?? 0));
     }
 
-    // Ausgabe je Mitarbeiter
-    const out: MitarbeiterOut[] = [];
-    for (const ma of mitarbeiter) {
-      const maId = ma.id;
-      const display = (ma.name?.trim() || ma.nachname?.trim() || ma.id).toString();
-
-      const perDay: DayRow[] = [];
-      let sollSum = 0;
-      let istSum = 0;
-
-      for (const dt of tage) {
-        const d = new Date(dt + "T00:00:00Z");
-        const w = d.getUTCDay(); // 0 So ... 6 Sa
-        const isFeiertag = feiertageSet.has(dt);
-
-        // Soll: Mo–Do 8h, Fr 7h, Sa/So 0h (Feiertage: gleicher Soll wie Werktag)
-        let soll = 0;
-        if (w >= 1 && w <= 4) soll = 8;
-        else if (w === 5) soll = 7;
-
-        const ist = istMap.get(maId)?.get(dt) || 0;
-
-        perDay.push({ datum: dt, wtag: w, feiertag: isFeiertag, soll, ist });
-        sollSum += soll;
-        istSum += ist;
-      }
-
-      out.push({
-        ma: { id: maId, name: display },
-        monat: ym,
-        soll: Math.round(sollSum * 100) / 100,
-        ist: Math.round(istSum * 100) / 100,
-        delta: Math.round((istSum - sollSum) * 100) / 100,
-        tage: perDay,
-      });
+    // Summen/Deltas je MA finalisieren
+    for (const ma of out.values()) {
+      // Rundung der Tagessummen auf 2 Nachkommastellen bereits erfolgt
+      ma.ist = +(ma.tage.reduce((s, t) => s + (t.ist || 0), 0)).toFixed(2);
+      ma.soll = +(ma.soll.toFixed(2));
+      ma.delta = +((ma.ist - ma.soll).toFixed(2));
     }
 
-    return res.status(200).json({ ok: true, month: ym, from: startISO, to: endISO, items: out });
+    // Nur Mitarbeitende mit Bezug? -> wir geben alle aus (auch ohne Einträge), damit Soll sichtbar ist
+    for (const m of maMap.values()) ensureMA(m.id);
+
+    // Sortieren nach Nachname, dann Vorname
+    const items = Array.from(out.values()).sort((a, b) => {
+      const an = (a.nachname || "").localeCompare(b.nachname || "", "de");
+      if (an !== 0) return an;
+      return (a.vorname || "").localeCompare(b.vorname || "", "de");
+    });
+
+    res.status(200).json({ month, from, to, items });
   } catch (e: any) {
-    console.error("monatsuebersicht error:", e);
-    return res.status(500).json({ error: e?.message || String(e) });
+    res.status(500).json({ error: e?.message || String(e) });
   }
 }
