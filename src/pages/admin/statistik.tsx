@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
 /** -------- Helpers -------- */
@@ -76,7 +76,7 @@ type KPIBaustelle = {
 
   gesamtstunden: number;
   entsorgung_m3?: number;             // summe Zeiten
-  durchgaenge: number;               // anzahl pflege-durchgänge
+  durchgaenge: number;               // anzahl pflege-durchgÃ¤nge
   work_rs: number;
   work_hs: number;
   work_ss: number;
@@ -183,8 +183,8 @@ export default function AdminStatistik() {
   const emap = (ejs && ejs.map) ? ejs.map : {};
   list = list.map(x => {
     const e = emap[String(x.baustelle_id)];
-    // neue Eigenschaft entsorgung_m3 – falls UI sie schon kennt, wird sie angezeigt,
-    // sonst fügen wir unten eine Spalte hinzu
+    // neue Eigenschaft entsorgung_m3 â€“ falls UI sie schon kennt, wird sie angezeigt,
+    // sonst fÃ¼gen wir unten eine Spalte hinzu
     return (e != null) ? { ...x, entsorgung_m3: Number(e) } : x;
   });
 } catch {}try {
@@ -215,7 +215,7 @@ export default function AdminStatistik() {
       if (Number.isFinite(n)) { val = n; break; }
     }
 
-    // Generischer Fallback: summiere alle numerischen Felder, deren Key 'm3' enthält
+    // Generischer Fallback: summiere alle numerischen Felder, deren Key 'm3' enthÃ¤lt
     if (val == null) {
       let acc = 0; let hit = false;
       for (const [k, v] of Object.entries(it || {})) {
@@ -225,12 +225,12 @@ export default function AdminStatistik() {
     }
 
     if (val != null && !(id in mMap)) {
-      // keine Doppelzählung – erster gefundener Wert gewinnt
+      // keine DoppelzÃ¤hlung â€“ erster gefundener Wert gewinnt
       mMap[id] = Number(val);
     }
   }
 
-  // In unsere KPI-Zeilen mergen (nur Wert setzen, sonst nichts ändern)
+  // In unsere KPI-Zeilen mergen (nur Wert setzen, sonst nichts Ã¤ndern)
   list = list.map(k => {
     const v = mMap[String(k.baustelle_id)];
     return v != null ? { ...k, entsorgung_m3: Number(v) } : k;
@@ -277,11 +277,11 @@ export default function AdminStatistik() {
   return (
     <main className="p-6 max-w-7xl mx-auto space-y-6">
       <header className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Admin · Statistik</h1>
+        <h1 className="text-2xl font-bold">Admin Â· Statistik</h1>
         <nav className="text-sm flex items-center gap-4">
-          <Link className="underline" href="/admin">← Admin</Link>
+          <Link className="underline" href="/admin">â† Admin</Link>
           <Link className="underline" href="/einsaetzeMH">MA-Ansicht</Link>
-          <Link className="underline" href="/durchgaenge">Durchgänge</Link>
+          <Link className="underline" href="/durchgaenge">DurchgÃ¤nge</Link>
         </nav>
       </header>
 
@@ -305,9 +305,9 @@ export default function AdminStatistik() {
             <div className="flex items-center gap-2">
               <label className="text-sm">Jahr</label>
               <input type="number" className="border rounded px-2 py-1 w-28" value={year} onChange={(e)=>setYear(parseInt(e.target.value||String(new Date().getFullYear()),10))} />
-              <button className="border rounded px-3 py-1 text-sm" onClick={loadMonate} disabled={busy}>{busy?"Lädt…":"Aktualisieren"}</button>
+              <button className="border rounded px-3 py-1 text-sm" onClick={loadMonate} disabled={busy}>{busy?"LÃ¤dtâ€¦":"Aktualisieren"}</button>
             </div>
-            <div className="text-xs opacity-70">Summe zeigt pro Mitarbeiter **über alle Monate** des Jahres</div>
+            <div className="text-xs opacity-70">Summe zeigt pro Mitarbeiter **Ã¼ber alle Monate** des Jahres</div>
           </div>
 
           <div className="overflow-x-auto">
@@ -355,7 +355,7 @@ export default function AdminStatistik() {
               <input type="date" className="border rounded px-2 py-1" value={from} onChange={(e)=>setFrom(e.target.value)} />
               <label className="text-sm">Bis</label>
               <input type="date" className="border rounded px-2 py-1" value={to} onChange={(e)=>setTo(e.target.value)} />
-              <button className="border rounded px-3 py-1 text-sm" onClick={loadExtras} disabled={busy}>{busy?"Lädt…":"Aktualisieren"}</button>
+              <button className="border rounded px-3 py-1 text-sm" onClick={loadExtras} disabled={busy}>{busy?"LÃ¤dtâ€¦":"Aktualisieren"}</button>
             </div>
             <div className="flex items-center gap-2">
               <button className="border rounded px-3 py-1 text-sm" onClick={extrasCSV} disabled={!extras.length}>CSV exportieren</button>
@@ -402,7 +402,7 @@ export default function AdminStatistik() {
               <input type="date" className="border rounded px-2 py-1" value={from} onChange={(e)=>setFrom(e.target.value)} />
               <label className="text-sm">Bis</label>
               <input type="date" className="border rounded px-2 py-1" value={to} onChange={(e)=>setTo(e.target.value)} />
-              <button className="border rounded px-3 py-1 text-sm" onClick={loadKPI} disabled={busy}>{busy?"Lädt…":"Aktualisieren"}</button>
+              <button className="border rounded px-3 py-1 text-sm" onClick={loadKPI} disabled={busy}>{busy?"LÃ¤dtâ€¦":"Aktualisieren"}</button>
             </div>
           </div>
 
@@ -415,8 +415,8 @@ export default function AdminStatistik() {
                   <th className="text-left p-2">Projekt-Nr.</th>
                   <th className="text-left p-2">Kunden-Nr.</th>
                   <th className="text-right p-2">Gesamtstunden</th>
-              <th>Entsorgung (m³)</th>
-                  <th className="text-right p-2">Durchgänge</th>
+              <th>Entsorgung (mÂ³)</th>
+                  <th className="text-right p-2">DurchgÃ¤nge</th>
                   <th className="text-right p-2">RS</th>
                   <th className="text-right p-2">HS</th>
                   <th className="text-right p-2">SS</th>

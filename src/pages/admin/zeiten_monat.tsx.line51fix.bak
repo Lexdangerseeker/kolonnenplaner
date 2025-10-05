@@ -1,0 +1,463 @@
+import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/router";
+
+type TagRec = { datum: string; wtag: number; feiertag: boolean; soll: number; ist: number };
+type Item = {
+  id?: string; ma_id?: string; nachname?: string; vorname?: string;
+  soll?: number; ist?: number; delta?: number; tage?: TagRec[];
+};
+type ApiResp = { month: string; from: string; to: string; items?: Item[] };
+
+function ymNow(): string { return new Date().toISOString().slice(0,7); }
+function safeArray<T>(x: T[] | null | undefined): T[] { return Array.isArray(x) ? x.filter(Boolean) : []; }
+function two(n: number | undefined | null): string { const v = Number(n || 0); return v.toFixed(2).replace(".", ","); }
+function wtagName(w: number) { return ["So","Mo","Di","Mi","Do","Fr","Sa"][w] ?? String(w); }
+
+export default function AdminZeitenMonatPage() {
+  // --- Einklappen: offene Zeilen pro Mitarbeiter ---
+  const [openIds, setOpenIds] = useState<Set<string>>(new Set());
+  function toggleOpen(id?: string) {
+    if (!id) return;
+    setOpenIds(prev => {
+      const next = new Set(prev);
+      next.has(id) ? next.delete(id) : next.add(id);
+      return next;
+    });
+  }
+
+  // --- Minijobber speichern (Feiertage nicht automatisch) ---
+  async function setMinijob(maId: string | undefined, val: boolean) {
+    try {
+      if (!maId) return;
+      const r = await fetch("/api/admin/mitarbeiter/update", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: maId, minijob: val }),
+      });
+      if (!r.ok) throw new Error(await r.text() || "Fehler beim Speichern");
+      if (typeof window !== "undefined") window.location.reload();
+    } catch (e:any) { alert(e?.message || String(e)); }
+  }
+
+  // --- Export (Excel/CSV): erzeugt ;-getrennte CSV mit deutschem Dezimal-Komma ---
+  function exportExcel(items: any[], month: string) {
+    try {
+      const rows: string[] = [];
+      const esc = (s:any) => "";
+      rows.push(["Mitarbeiter","Datum","Tag","Feiertag","Soll (h)","Ist (h)","ÃŽâ€ (h)"].join(";"));
+      const WT = ["So","Mo","Di","Mi","Do","Fr","Sa"];
+      for (const it of (items || [])) {
+        const name = \\\\;
+        const tage = Array.isArray(it?.tage) ? it.tage : [];
+        for (const t of tage) {
+          const soll = Number(t?.soll || 0);
+          const ist  = Number(t?.ist  || 0);
+          const delta = ist - soll;
+          rows.push([
+            esc(name),
+            esc(t?.datum ?? ""),
+            esc(typeof t?.wtag === "number" ? WT[t.wtag] : ""),
+            esc(t?.feiertag ? "ja" : "nein"),
+            esc(soll.toFixed(2).replace(".", ",")),
+            esc(ist.toFixed(2).replace(".", ",")),
+            esc(delta.toFixed(2).replace(".", ",")),
+          ].join(";"));
+        }
+      }
+      const csv = rows.join("
+");
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+      const url  = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = \MonatsÃƒÂ¼bersicht_\.csv\;
+      document.body.appendChild(a);
+      a.click(); a.remove(); URL.revokeObjectURL(url);
+    } catch (e:any) { alert(e?.message || String(e)); }
+  }
+
+  const router = useRouter();
+  const qMonth = typeof router.query?.month === "string" && /^\d{4}-\d{2}$/.test(router.query.month) ? router.query.month : ymNow();
+
+  const [month, setMonth] = useState<string>(qMonth);
+  const [data, setData] = useState<ApiResp | null>(null);
+  const [loading, setLoading] = useState<boolean>(false);
+  const [err, setErr] = useState<string | null>(null);
+
+  async function load(m: string) {
+    setLoading(true); setErr(null);
+    try {
+      const res = await fetch(`/api/admin/zeiten/monatsuebersicht?month=${encodeURIComponent(m)}&t=${Date.now()}`, {
+        cache: "no-store", headers: { "cache-control": "no-cache" },
+      });
+      const json: ApiResp = await res.json().catch(() => ({ month: m, from: "", to: "", items: [] }));
+      if (!res.ok) throw new Error((json as any)?.error || `HTTP ${res.status}`);
+      const items = safeArray(json.items).map((row, i) => ({
+        ...row,
+        id: row?.id || row?.ma_id || `row-${i}`,
+        tage: safeArray(row?.tage),
+      }));
+      setData({ ...json, items });
+      if (router?.replace) router.replace({ pathname: router.pathname, query: { ...router.query, month: m } }, undefined, { shallow: true });
+    } catch (e: any) {
+      setErr(e?.message || String(e));
+      setData({ month: m, from: "", to: "", items: [] });
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => { load(month); /* eslint-disable-next-line */ }, []);
+
+  const items = useMemo(() => safeArray(data?.items), [data]);
+  const totals = useMemo(() => {
+    let soll = 0, ist = 0; for (const r of items) { soll += Number(r.soll||0); ist += Number(r.ist||0); }
+    return { soll, ist, delta: ist - soll };
+  }, [items]);
+
+  return (
+    <main className="p-4 md:p-6 max-w-6xl mx-auto space-y-4">
+      <h1 className="text-xl font-bold">MonatsÃƒÆ’Ã‚Â¼bersicht</h1>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="text-sm flex items-center gap-2">
+          Monat:
+          <input type="month" className="border rounded px-2 py-1" value={month} onChange={(e) => setMonth(e.target.value)} />
+        </label>
+        <button className="border rounded px-3 py-1" onClick={() => load(month)} disabled={loading}>
+          {loading ? "LadenÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦" : "Aktualisieren"}
+        </button>
+        <Link href="/admin" className="ml-auto underline opacity-75">ZurÃƒÆ’Ã‚Â¼ck zur Admin-Startseite</Link>
+      </div>
+
+      {err && <div className="text-sm bg-red-50 text-red-700 p-2 rounded">Fehler: {err}</div>}
+
+      <section className="border rounded-xl bg-white">
+        <div className="px-3 py-2 text-sm flex gap-4 flex-wrap">
+          <div><span className="opacity-70">Zeitraum:</span> <strong>{data?.from || "ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â"} bis {data?.to || "ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â"}</strong></div>
+          <div className="ml-auto space-x-6">
+            <span>Gesamt Soll: <strong>{two(totals.soll)} h</strong></span>
+            <span>Gesamt Ist: <strong>{two(totals.ist)} h</strong></span>
+            <span>ÃƒÅ½Ã¢â‚¬Â: <strong>{two(totals.delta)} h</strong></span>
+          </div>
+        </div>
+        <div className="overflow-auto">
+          <table className="min-w-full text-sm border-t">
+            <thead className="bg-gray-50">
+              <tr>
+                <th className="text-left px-3 py-2">Mitarbeiter</th>
+                <th className="text-right px-3 py-2">Soll (h)</th>
+                <th className="text-right px-3 py-2">Ist (h)</th>
+                <th className="text-right px-3 py-2">ÃƒÅ½Ã¢â‚¬Â (h)</th>
+              </tr>
+      {openIds.has(row.id || row.ma_id) && (
+        <tr className="border-b">
+          <td className="px-2 py-2" colSpan={4}>
+            <div className="flex items-center justify-between mb-2">
+              <div className="font-semibold text-sm">Tage im Monat</div>
+              <label className="text-xs flex items-center gap-2">
+                <input type="checkbox" checked={!!row.minijob} onChange={(e)=>setMinijob(row.id || row.ma_id, e.target.checked)} />
+                Minijobber? (Feiertage nicht automatisch)
+              </label>
+            </div>
+            <div className="overflow-auto">
+              <table className="min-w-full text-xs border">
+                <thead className="bg-gray-50">
+                  <tr className="border-b">
+                    <th className="text-left px-2 py-1">Datum</th>
+                    <th className="text-left px-2 py-1">Tag</th>
+                    <th className="text-left px-2 py-1">Feiertag</th>
+                    <th className="text-right px-2 py-1">Soll (h)</th>
+                    <th className="text-right px-2 py-1">Ist (h)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(row.tage || []).map((t:any, j:number) => (
+                    <tr key={${row.id || row.ma_id}-} className="border-t">
+                      <td className="px-2 py-1">{t?.datum ?? ""}</td>
+                      <td className="px-2 py-1">{typeof t?.wtag === "number" ? ["So","Mo","Di","Mi","Do","Fr","Sa"][t.wtag] : ""}</td>
+                      <td className="px-2 py-1">{t?.feiertag ? "Feiertag" : ""}</td>
+                      <td className="px-2 py-1 text-right">{Number(t?.soll || 0).toFixed(2).replace(".", ",")}</td>
+                      <td className="px-2 py-1 text-right">{Number(t?.ist  || 0).toFixed(2).replace(".", ",")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </td>
+        </tr>
+      )}
+            </thead>
+            <tbody>
+              {items.map((row, i) => (
+                <tr key={row.id || row.ma_id || `r-${i}`} className="border-t">
+                  <td className="px-3 py-2 whitespace-nowrap">{(row.nachname || "ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â")}{row.vorname ? `, ${row.vorname}` : ""}</td>
+                  <td className="px-3 py-2 text-right">{two(row.soll)}</td>
+                  <td className="px-3 py-2 text-right">{two(row.ist)}</td>
+                  <td className="px-3 py-2 text-right">{two((Number(row.ist||0) - Number(row.soll||0)))}</td>
+                </tr>
+      {openIds.has(row.id || row.ma_id) && (
+        <tr className="border-b">
+          <td className="px-2 py-2" colSpan={4}>
+            <div className="flex items-center justify-between mb-2">
+              <div className="font-semibold text-sm">Tage im Monat</div>
+              <label className="text-xs flex items-center gap-2">
+                <input type="checkbox" checked={!!row.minijob} onChange={(e)=>setMinijob(row.id || row.ma_id, e.target.checked)} />
+                Minijobber? (Feiertage nicht automatisch)
+              </label>
+            </div>
+            <div className="overflow-auto">
+              <table className="min-w-full text-xs border">
+                <thead className="bg-gray-50">
+                  <tr className="border-b">
+                    <th className="text-left px-2 py-1">Datum</th>
+                    <th className="text-left px-2 py-1">Tag</th>
+                    <th className="text-left px-2 py-1">Feiertag</th>
+                    <th className="text-right px-2 py-1">Soll (h)</th>
+                    <th className="text-right px-2 py-1">Ist (h)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(row.tage || []).map((t:any, j:number) => (
+                    <tr key={${row.id || row.ma_id}-} className="border-t">
+                      <td className="px-2 py-1">{t?.datum ?? ""}</td>
+                      <td className="px-2 py-1">{typeof t?.wtag === "number" ? ["So","Mo","Di","Mi","Do","Fr","Sa"][t.wtag] : ""}</td>
+                      <td className="px-2 py-1">{t?.feiertag ? "Feiertag" : ""}</td>
+                      <td className="px-2 py-1 text-right">{Number(t?.soll || 0).toFixed(2).replace(".", ",")}</td>
+                      <td className="px-2 py-1 text-right">{Number(t?.ist  || 0).toFixed(2).replace(".", ",")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </td>
+        </tr>
+      )}
+              ))}
+              {!items.length && !loading && <tr><td className="px-3 py-3 text-center opacity-70" colSpan={4}>Keine Daten.</td></tr>
+      {openIds.has(row.id || row.ma_id) && (
+        <tr className="border-b">
+          <td className="px-2 py-2" colSpan={4}>
+            <div className="flex items-center justify-between mb-2">
+              <div className="font-semibold text-sm">Tage im Monat</div>
+              <label className="text-xs flex items-center gap-2">
+                <input type="checkbox" checked={!!row.minijob} onChange={(e)=>setMinijob(row.id || row.ma_id, e.target.checked)} />
+                Minijobber? (Feiertage nicht automatisch)
+              </label>
+            </div>
+            <div className="overflow-auto">
+              <table className="min-w-full text-xs border">
+                <thead className="bg-gray-50">
+                  <tr className="border-b">
+                    <th className="text-left px-2 py-1">Datum</th>
+                    <th className="text-left px-2 py-1">Tag</th>
+                    <th className="text-left px-2 py-1">Feiertag</th>
+                    <th className="text-right px-2 py-1">Soll (h)</th>
+                    <th className="text-right px-2 py-1">Ist (h)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(row.tage || []).map((t:any, j:number) => (
+                    <tr key={${row.id || row.ma_id}-} className="border-t">
+                      <td className="px-2 py-1">{t?.datum ?? ""}</td>
+                      <td className="px-2 py-1">{typeof t?.wtag === "number" ? ["So","Mo","Di","Mi","Do","Fr","Sa"][t.wtag] : ""}</td>
+                      <td className="px-2 py-1">{t?.feiertag ? "Feiertag" : ""}</td>
+                      <td className="px-2 py-1 text-right">{Number(t?.soll || 0).toFixed(2).replace(".", ",")}</td>
+                      <td className="px-2 py-1 text-right">{Number(t?.ist  || 0).toFixed(2).replace(".", ",")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </td>
+        </tr>
+      )}}
+              {loading && <tr><td className="px-3 py-3 text-center opacity-70" colSpan={4}>LadeÃƒÂ¢Ã¢â€šÂ¬Ã‚Â¦</td></tr>
+      {openIds.has(row.id || row.ma_id) && (
+        <tr className="border-b">
+          <td className="px-2 py-2" colSpan={4}>
+            <div className="flex items-center justify-between mb-2">
+              <div className="font-semibold text-sm">Tage im Monat</div>
+              <label className="text-xs flex items-center gap-2">
+                <input type="checkbox" checked={!!row.minijob} onChange={(e)=>setMinijob(row.id || row.ma_id, e.target.checked)} />
+                Minijobber? (Feiertage nicht automatisch)
+              </label>
+            </div>
+            <div className="overflow-auto">
+              <table className="min-w-full text-xs border">
+                <thead className="bg-gray-50">
+                  <tr className="border-b">
+                    <th className="text-left px-2 py-1">Datum</th>
+                    <th className="text-left px-2 py-1">Tag</th>
+                    <th className="text-left px-2 py-1">Feiertag</th>
+                    <th className="text-right px-2 py-1">Soll (h)</th>
+                    <th className="text-right px-2 py-1">Ist (h)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(row.tage || []).map((t:any, j:number) => (
+                    <tr key={${row.id || row.ma_id}-} className="border-t">
+                      <td className="px-2 py-1">{t?.datum ?? ""}</td>
+                      <td className="px-2 py-1">{typeof t?.wtag === "number" ? ["So","Mo","Di","Mi","Do","Fr","Sa"][t.wtag] : ""}</td>
+                      <td className="px-2 py-1">{t?.feiertag ? "Feiertag" : ""}</td>
+                      <td className="px-2 py-1 text-right">{Number(t?.soll || 0).toFixed(2).replace(".", ",")}</td>
+                      <td className="px-2 py-1 text-right">{Number(t?.ist  || 0).toFixed(2).replace(".", ",")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </td>
+        </tr>
+      )}}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {items.map((row, i) => (
+        <section key={(row.id || row.ma_id || `d-${i}`) + "-tage"} className="border rounded-xl bg-white p-3">
+          <h3 className="font-semibold text-sm mb-2">{(row.nachname || "ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â")}{row.vorname ? `, ${row.vorname}` : ""} ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“ Tage</h3>
+          <div className="overflow-auto">
+            <table className="min-w-full text-xs border-t">
+              <thead className="bg-gray-50">
+                <tr>
+                  <th className="text-left px-2 py-1">Datum</th>
+                  <th className="text-left px-2 py-1">Tag</th>
+                  <th className="text-left px-2 py-1">Hinweis</th>
+                  <th className="text-right px-2 py-1">Soll</th>
+                  <th className="text-right px-2 py-1">Ist</th>
+                </tr>
+      {openIds.has(row.id || row.ma_id) && (
+        <tr className="border-b">
+          <td className="px-2 py-2" colSpan={4}>
+            <div className="flex items-center justify-between mb-2">
+              <div className="font-semibold text-sm">Tage im Monat</div>
+              <label className="text-xs flex items-center gap-2">
+                <input type="checkbox" checked={!!row.minijob} onChange={(e)=>setMinijob(row.id || row.ma_id, e.target.checked)} />
+                Minijobber? (Feiertage nicht automatisch)
+              </label>
+            </div>
+            <div className="overflow-auto">
+              <table className="min-w-full text-xs border">
+                <thead className="bg-gray-50">
+                  <tr className="border-b">
+                    <th className="text-left px-2 py-1">Datum</th>
+                    <th className="text-left px-2 py-1">Tag</th>
+                    <th className="text-left px-2 py-1">Feiertag</th>
+                    <th className="text-right px-2 py-1">Soll (h)</th>
+                    <th className="text-right px-2 py-1">Ist (h)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(row.tage || []).map((t:any, j:number) => (
+                    <tr key={${row.id || row.ma_id}-} className="border-t">
+                      <td className="px-2 py-1">{t?.datum ?? ""}</td>
+                      <td className="px-2 py-1">{typeof t?.wtag === "number" ? ["So","Mo","Di","Mi","Do","Fr","Sa"][t.wtag] : ""}</td>
+                      <td className="px-2 py-1">{t?.feiertag ? "Feiertag" : ""}</td>
+                      <td className="px-2 py-1 text-right">{Number(t?.soll || 0).toFixed(2).replace(".", ",")}</td>
+                      <td className="px-2 py-1 text-right">{Number(t?.ist  || 0).toFixed(2).replace(".", ",")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </td>
+        </tr>
+      )}
+              </thead>
+              <tbody>
+                {safeArray(row.tage).map((t, j) => (
+                  <tr key={`${row.id || row.ma_id || `r-${i}`}-t-${t?.datum || j}`} className="border-t">
+                    <td className="px-2 py-1">{t?.datum || "ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â"}</td>
+                    <td className="px-2 py-1">{typeof t?.wtag === "number" ? wtagName(t.wtag) : "ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â"}</td>
+                    <td className="px-2 py-1">{t?.feiertag ? "Feiertag" : ""}</td>
+                    <td className="px-2 py-1 text-right">{two(t?.soll)}</td>
+                    <td className="px-2 py-1 text-right">{two(t?.ist)}</td>
+                  </tr>
+      {openIds.has(row.id || row.ma_id) && (
+        <tr className="border-b">
+          <td className="px-2 py-2" colSpan={4}>
+            <div className="flex items-center justify-between mb-2">
+              <div className="font-semibold text-sm">Tage im Monat</div>
+              <label className="text-xs flex items-center gap-2">
+                <input type="checkbox" checked={!!row.minijob} onChange={(e)=>setMinijob(row.id || row.ma_id, e.target.checked)} />
+                Minijobber? (Feiertage nicht automatisch)
+              </label>
+            </div>
+            <div className="overflow-auto">
+              <table className="min-w-full text-xs border">
+                <thead className="bg-gray-50">
+                  <tr className="border-b">
+                    <th className="text-left px-2 py-1">Datum</th>
+                    <th className="text-left px-2 py-1">Tag</th>
+                    <th className="text-left px-2 py-1">Feiertag</th>
+                    <th className="text-right px-2 py-1">Soll (h)</th>
+                    <th className="text-right px-2 py-1">Ist (h)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(row.tage || []).map((t:any, j:number) => (
+                    <tr key={${row.id || row.ma_id}-} className="border-t">
+                      <td className="px-2 py-1">{t?.datum ?? ""}</td>
+                      <td className="px-2 py-1">{typeof t?.wtag === "number" ? ["So","Mo","Di","Mi","Do","Fr","Sa"][t.wtag] : ""}</td>
+                      <td className="px-2 py-1">{t?.feiertag ? "Feiertag" : ""}</td>
+                      <td className="px-2 py-1 text-right">{Number(t?.soll || 0).toFixed(2).replace(".", ",")}</td>
+                      <td className="px-2 py-1 text-right">{Number(t?.ist  || 0).toFixed(2).replace(".", ",")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </td>
+        </tr>
+      )}
+                ))}
+                {!safeArray(row.tage).length && <tr><td className="px-2 py-2 text-center opacity-70" colSpan={5}>Keine Tagesdaten.</td></tr>
+      {openIds.has(row.id || row.ma_id) && (
+        <tr className="border-b">
+          <td className="px-2 py-2" colSpan={4}>
+            <div className="flex items-center justify-between mb-2">
+              <div className="font-semibold text-sm">Tage im Monat</div>
+              <label className="text-xs flex items-center gap-2">
+                <input type="checkbox" checked={!!row.minijob} onChange={(e)=>setMinijob(row.id || row.ma_id, e.target.checked)} />
+                Minijobber? (Feiertage nicht automatisch)
+              </label>
+            </div>
+            <div className="overflow-auto">
+              <table className="min-w-full text-xs border">
+                <thead className="bg-gray-50">
+                  <tr className="border-b">
+                    <th className="text-left px-2 py-1">Datum</th>
+                    <th className="text-left px-2 py-1">Tag</th>
+                    <th className="text-left px-2 py-1">Feiertag</th>
+                    <th className="text-right px-2 py-1">Soll (h)</th>
+                    <th className="text-right px-2 py-1">Ist (h)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(row.tage || []).map((t:any, j:number) => (
+                    <tr key={${row.id || row.ma_id}-} className="border-t">
+                      <td className="px-2 py-1">{t?.datum ?? ""}</td>
+                      <td className="px-2 py-1">{typeof t?.wtag === "number" ? ["So","Mo","Di","Mi","Do","Fr","Sa"][t.wtag] : ""}</td>
+                      <td className="px-2 py-1">{t?.feiertag ? "Feiertag" : ""}</td>
+                      <td className="px-2 py-1 text-right">{Number(t?.soll || 0).toFixed(2).replace(".", ",")}</td>
+                      <td className="px-2 py-1 text-right">{Number(t?.ist  || 0).toFixed(2).replace(".", ",")}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </td>
+        </tr>
+      )}}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      ))}
+    </main>
+  );
+}
+

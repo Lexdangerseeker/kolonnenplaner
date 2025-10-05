@@ -3,11 +3,11 @@ import type { GetServerSideProps } from "next";
 
 /**
  * Erzwingt SSR, damit Next die Seite nicht statisch prerendert.
- * Alle Header/Status-Änderungen bitte hier im ctx.res machen (nicht im Komponenten-Body).
- * Optional kannst du hier auch deine bestehende API-Route aufrufen und als Props zurückgeben.
+ * Alle Header/Status-Ã„nderungen bitte hier im ctx.res machen (nicht im Komponenten-Body).
+ * Optional kannst du hier auch deine bestehende API-Route aufrufen und als Props zurÃ¼ckgeben.
  */
 export const getServerSideProps: GetServerSideProps = async (ctx) => {
-  // Beispiel für Header/Status (falls benötigt):
+  // Beispiel fÃ¼r Header/Status (falls benÃ¶tigt):
   // ctx.res.statusCode = 200;
   // ctx.res.setHeader("Cache-Control", "no-store");
 
@@ -19,7 +19,7 @@ export const getServerSideProps: GetServerSideProps = async (ctx) => {
   // const data = await r.json();
   // return { props: { items: data.items ?? [] } };
 
-  // Minimal: nur SSR erzwingen, keine inhaltliche Änderung
+  // Minimal: nur SSR erzwingen, keine inhaltliche Ã„nderung
   return { props: {} };
 };
 

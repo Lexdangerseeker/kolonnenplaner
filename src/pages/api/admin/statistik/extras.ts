@@ -1,4 +1,4 @@
-﻿import type { NextApiRequest, NextApiResponse } from "next";
+import type { NextApiRequest, NextApiResponse } from "next";
 
 /**
  * Liefert zusätzliche Arbeiten (Extras) im Zeitraum als einfache Liste für die Admin-Statistik.

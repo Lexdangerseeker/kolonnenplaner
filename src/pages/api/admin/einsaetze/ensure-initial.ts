@@ -13,7 +13,7 @@ function addDaysISO(iso: string, n: number) {
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 }
-/** ISO-Tag 1..7 (Mo=1 ... So=7) – für wochentag-Constraint */
+/** ISO-Tag 1..7 (Mo=1 ... So=7) Ã¢â‚¬â€œ fÃƒÂ¼r wochentag-Constraint */
 function isoDow(iso: string) {
   const d = new Date(iso + "T00:00:00Z");
   const wd = d.getUTCDay(); // 0..6, So=0
@@ -22,7 +22,7 @@ function isoDow(iso: string) {
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   try {
-    // Middleware schützt /api/admin/* bereits via Basic Auth.
+    // Middleware schÃƒÂ¼tzt /api/admin/* bereits via Basic Auth.
     const sb = getSupabaseAdmin();
 
     // Query-Parameter
@@ -70,7 +70,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       // Wunschtermin bestimmen:
       // 1) start_date falls gesetzt, sonst heute
       let target = (s.start_date as string) || todayISO();
-      // Falls start_date außerhalb des Fensters liegt, nach innen ziehen
+      // Falls start_date auÃƒÅ¸erhalb des Fensters liegt, nach innen ziehen
       if (target < winFrom) target = winFrom;
       if (target > winTo) target = todayISO(); // lieber heute als zu weit in der Zukunft
 

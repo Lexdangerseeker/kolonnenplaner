@@ -1,11 +1,11 @@
-﻿import type { NextApiRequest, NextApiResponse } from "next";
-import { getSupabaseAdmin } from "../../../../../lib/supabaseAdmin";
+import type { NextApiRequest, NextApiResponse } from "next";
+import { getSupabaseAdmin } from "../../../../lib/supabaseAdmin";
 
 /**
- * Monatsübersicht (Admin):
+ * MonatsÃ¼bersicht (Admin):
  * - NRW-Feiertage automatisch
- * - Soll: Mo–Do 8h, Fr 7h, Sa/So 0h, Feiertage auf Mo–Fr wie Wochentag
- * - Ist: 15-Minuten-Rundung + Winter-Regel (00:00–07:30 zusätzlich, wenn [#winter] in note)
+ * - Soll: Moâ€“Do 8h, Fr 7h, Sa/So 0h, Feiertage auf Moâ€“Fr wie Wochentag
+ * - Ist: 15-Minuten-Rundung + Winter-Regel (00:00â€“07:30 zusÃ¤tzlich, wenn [#winter] in note)
  * - Antwort pro MA: Summen + tage[] (datum, wtag, feiertag, soll, ist)
  */
 
@@ -94,8 +94,8 @@ function weekdayYMD(ymd: string): number {
 function sollFor(ymd: string, feiertage: Set<string>): number {
   const w = weekdayYMD(ymd); // 0=So,1=Mo,...6=Sa
   const isFeiertag = feiertage.has(ymd);
-  // Feiertag auf Mo–Fr bekommt Soll entsprechend Wochentag
-  if (w >= 1 && w <= 4) return 8.0; // Mo–Do
+  // Feiertag auf Moâ€“Fr bekommt Soll entsprechend Wochentag
+  if (w >= 1 && w <= 4) return 8.0; // Moâ€“Do
   if (w === 5) return 7.0;          // Fr
   // Wochenende
   return 0.0;
@@ -104,7 +104,7 @@ function sollEffective(ymd: string, feiertage: Set<string>): number {
   const w = weekdayYMD(ymd);
   const isFeiertag = feiertage.has(ymd);
   if (w >= 1 && w <= 5 && isFeiertag) {
-    // Feiertag am Werktag: Soll gutgeschrieben (Mo–Do 8, Fr 7)
+    // Feiertag am Werktag: Soll gutgeschrieben (Moâ€“Do 8, Fr 7)
     return w === 5 ? 7.0 : 8.0;
   }
   // sonst normales Soll (WE 0)
@@ -123,14 +123,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     const sb = getSupabaseAdmin();
 
-    // Mitarbeitende (für Namen)
+    // Mitarbeitende (fÃ¼r Namen)
     const mi = await sb
       .from("mitarbeiter")
       .select("id, nachname, vorname");
 
     if (mi.error) return res.status(400).json({ error: mi.error.message });
 
-    // Arbeitszeit-Einträge im Monat
+    // Arbeitszeit-EintrÃ¤ge im Monat
     const az = await sb
       .from("ma_arbeitszeit")
       .select("*")
@@ -144,7 +144,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const maMap = new Map<string, MARec>();
     (mi.data || []).forEach((m: any) => maMap.set(String(m.id), { id: String(m.id), nachname: m.nachname, vorname: m.vorname }));
 
-    // Vorstruktur pro MA mit allen Tagen (für Soll)
+    // Vorstruktur pro MA mit allen Tagen (fÃ¼r Soll)
     type TagRec = { datum: string; wtag: number; feiertag: boolean; soll: number; ist: number };
     type OutMA = {
       ma_id: string;
@@ -181,7 +181,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return out.get(ma_id)!;
     }
 
-    // Ist je Tag/Mitarbeiter auf Basis der Einträge
+    // Ist je Tag/Mitarbeiter auf Basis der EintrÃ¤ge
     const entries = (az.data || []) as any[];
     for (const r of entries) {
       const ma_id = String(r.ma_id);
@@ -210,7 +210,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           tag.ist += +(weightedRounded / 60).toFixed(2);
         }
       } else {
-        // Urlaub/Krank/Sonstiges zählt nicht zur Ist-Zeit (nur Soll wirksam)
+        // Urlaub/Krank/Sonstiges zÃ¤hlt nicht zur Ist-Zeit (nur Soll wirksam)
       }
     }
 
@@ -222,7 +222,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       ma.delta = +((ma.ist - ma.soll).toFixed(2));
     }
 
-    // Nur Mitarbeitende mit Bezug? -> wir geben alle aus (auch ohne Einträge), damit Soll sichtbar ist
+    // Nur Mitarbeitende mit Bezug? -> wir geben alle aus (auch ohne EintrÃ¤ge), damit Soll sichtbar ist
     for (const m of maMap.values()) ensureMA(m.id);
 
     // Sortieren nach Nachname, dann Vorname

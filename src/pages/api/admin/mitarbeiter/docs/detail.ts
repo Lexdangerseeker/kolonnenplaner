@@ -1,4 +1,4 @@
-// src/pages/api/admin/mitarbeiter/docs/detail.ts
+﻿// src/pages/api/admin/mitarbeiter/docs/detail.ts
 export const runtime = "nodejs";
 
 import type { NextApiRequest, NextApiResponse } from "next";
@@ -37,3 +37,4 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(500).json({ error: e?.message || String(e) });
   }
 }
+

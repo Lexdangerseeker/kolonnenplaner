@@ -5,11 +5,11 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { getSupabaseAdmin } from "../../../../lib/supabaseAdmin";
 
 /**
- * Einmaliger Seeder für Anker-Durchgänge 2025:
+ * Einmaliger Seeder fÃƒÂ¼r Anker-DurchgÃƒÂ¤nge 2025:
  * - Rhythmus-Basis: ein erledigter Einsatz pro Baustelle (ID 4..63) mit Datum aus Mapping
  * - Crew: 3, Dauer: 6h, MA-Std: 18
  * - Setzt time_von/bis, status=erledigt
- * - Doppelte Einträge (gleicher Tag pro Baustelle) werden übersprungen
+ * - Doppelte EintrÃƒÂ¤ge (gleicher Tag pro Baustelle) werden ÃƒÂ¼bersprungen
  *
  * Sicherheit: Header "x-seed-key" muss mit process.env.SEED_KEY matchen.
  */
@@ -27,15 +27,15 @@ const RAW: Mapping = {
   34: "07.08", 36: "07.08", 61: "07.08", 28: "08.08", 29: "08.08", 37: "08.08",
   38: "08.08", 40: "29.08", 49: "29.08", 50: "08.08", 51: "08.08", 18: "01.09",
   42: "01.09", 43: "01.09", 44: "01.09", 24: "04.09",
-  // Ergänzungen laut Absprache:
+  // ErgÃƒÂ¤nzungen laut Absprache:
   39: "15.08", 57: "15.08",
 };
-// Duplikat 8 war doppelt → einmal reicht.
-// Duplikat 35 gab es als 04.08 und 07.08 → wir nehmen den FRÜHEREN 04.08 (oben gesetzt).
+// Duplikat 8 war doppelt Ã¢â€ â€™ einmal reicht.
+// Duplikat 35 gab es als 04.08 und 07.08 Ã¢â€ â€™ wir nehmen den FRÃƒÅ“HEREN 04.08 (oben gesetzt).
 
 function toISO2025(ddmm: string): string {
   const m = ddmm.match(/^(\d{2})\.(\d{2})$/);
-  if (!m) throw new Error(`Ungültiges dd.mm.: ${ddmm}`);
+  if (!m) throw new Error(`UngÃƒÂ¼ltiges dd.mm.: ${ddmm}`);
   const [_, dd, mm] = m;
   return `2025-${mm}-${dd}`;
 }
@@ -48,12 +48,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
     const key = req.headers["x-seed-key"];
     if (!key || key !== process.env.SEED_KEY) {
-      return res.status(401).json({ error: "Unauthorized (x-seed-key fehlt/ungültig)" });
+      return res.status(401).json({ error: "Unauthorized (x-seed-key fehlt/ungÃƒÂ¼ltig)" });
     }
 
     const sb = getSupabaseAdmin();
 
-    // 1) Nummer→Baustelle-ID lookup laden (nur aktive Baustellen; Nummer ist deine Kennzahl)
+    // 1) NummerÃ¢â€ â€™Baustelle-ID lookup laden (nur aktive Baustellen; Nummer ist deine Kennzahl)
     const { data: bs, error: bErr } = await sb
       .from("baustelle")
       .select("id, nummer, aktiv")
@@ -71,7 +71,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const results: Array<{ nummer: number; iso: string; baustelle_id?: string; action: "inserted" | "skipped" | "missing" | "error"; reason?: string }> = [];
 
     for (let num = 4; num <= 63; num++) {
-      // Du willst 4..63 lückenlos
+      // Du willst 4..63 lÃƒÂ¼ckenlos
       const ddmm = RAW[num] ?? "15.08"; // Fallback: 15.08 setzen, falls nicht angegeben
       const iso = toISO2025(ddmm);
 
@@ -81,7 +81,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         continue;
       }
 
-      // Gibt es schon einen erledigten Einsatz an diesem Tag für diese Baustelle? Dann skippen.
+      // Gibt es schon einen erledigten Einsatz an diesem Tag fÃƒÂ¼r diese Baustelle? Dann skippen.
       const existing = await sb
         .from("einsatz")
         .select("id")
@@ -96,7 +96,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         continue;
       }
 
-      // Insert (Crew 3, 6h, MA-Std 18). time_von/bis gesetzt, um Checks zu erfüllen.
+      // Insert (Crew 3, 6h, MA-Std 18). time_von/bis gesetzt, um Checks zu erfÃƒÂ¼llen.
       const insertPayload = {
         baustelle_id: bId,
         datum: iso,
@@ -107,7 +107,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         dauer_hours: 6,
         mitarbeiterstunden: 18,
         // optionale Felder bleiben leer/false
-        // kleine Kennzeichnung, falls du später filtern willst:
+        // kleine Kennzeichnung, falls du spÃƒÂ¤ter filtern willst:
         note: "[SEED-2025]",
       } as any;
 

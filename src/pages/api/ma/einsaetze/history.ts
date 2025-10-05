@@ -1,4 +1,4 @@
-// src/pages/api/admin/statistik/baustellen.ts
+﻿// src/pages/api/admin/statistik/baustellen.ts
 export const runtime = "nodejs";
 
 import type { NextApiRequest, NextApiResponse } from "next";
@@ -28,7 +28,7 @@ type BaustelleOut = {
 
   sum_hours: number;      // erledigt im Zeitraum
   sum_ma_hours: number;   // erledigt im Zeitraum
-  sum_schnitt_m3_total: number; // über alle Zeiten (gesamt)
+  sum_schnitt_m3_total: number; // Ã¼ber alle Zeiten (gesamt)
 
   work: { rs: number; hs: number; ss: number; bp: number; grau: number; l: number; wk: number; m: number };
 
@@ -77,7 +77,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const q = (req.query.q ? String(req.query.q) : "").trim().toLowerCase();
 
     if (!from || !to) {
-      return res.status(400).json({ error: "from/to fehlen oder sind ungültig (YYYY-MM-DD)." });
+      return res.status(400).json({ error: "from/to fehlen oder sind ungÃ¼ltig (YYYY-MM-DD)." });
     }
 
     // 1) Aktive Baustellen
@@ -112,7 +112,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     const today = isoToday();
 
-    // 2) Einsätze im Zeitraum (für Zähler/Arbeitstage/Summen/Work)
+    // 2) EinsÃ¤tze im Zeitraum (fÃ¼r ZÃ¤hler/Arbeitstage/Summen/Work)
     const eq = await sb
       .from("einsatz")
       .select(
@@ -125,7 +125,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (eq.error) throw eq.error;
     const einsaetzeRange = (eq.data || []) as any[];
 
-    // 3) Alle erledigt-Daten (global, für min/max) – nur Datum + ID (schlank)
+    // 3) Alle erledigt-Daten (global, fÃ¼r min/max) â€“ nur Datum + ID (schlank)
     const eAllDatesQ = await sb
       .from("einsatz")
       .select("baustelle_id, datum, status")
@@ -146,11 +146,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       if (!lastDoneByB.has(k) || d > (lastDoneByB.get(k) as string)) lastDoneByB.set(k, d);
     }
 
-    // 4) Details zum letzten erledigten (für Info-String). Wir holen alle Zeilen für die letzten Datumswerte.
+    // 4) Details zum letzten erledigten (fÃ¼r Info-String). Wir holen alle Zeilen fÃ¼r die letzten Datumswerte.
     const lastDates = Array.from(lastDoneByB.values());
     let lastDetailRows: any[] = [];
     if (lastDates.length) {
-      // Ein Select über alle IDs + alle lastDates; wir picken später je Baustelle das passende Paar.
+      // Ein Select Ã¼ber alle IDs + alle lastDates; wir picken spÃ¤ter je Baustelle das passende Paar.
       const sel = await sb
         .from("einsatz")
         .select("*")
@@ -170,7 +170,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       }
     }
 
-    // 5) Nächster geplanter Termin (falls vorhanden, gewinnt gegenüber Rhythmus-Berechnung)
+    // 5) NÃ¤chster geplanter Termin (falls vorhanden, gewinnt gegenÃ¼ber Rhythmus-Berechnung)
     const plannedQ = await sb
       .from("einsatz")
       .select("baustelle_id, datum, status")
@@ -189,7 +189,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       if (!cur || d < cur) nextPlannedByB.set(k, d);
     }
 
-    // 6) Summe m³ über alle Zeiten
+    // 6) Summe mÂ³ Ã¼ber alle Zeiten
     const eM3 = await sb
       .from("einsatz")
       .select("baustelle_id, schnittgut_sum_m3")
@@ -204,7 +204,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       m3TotalByB.set(k, (m3TotalByB.get(k) || 0) + v);
     }
 
-    // 7) Voraggregationen für Range
+    // 7) Voraggregationen fÃ¼r Range
     const byBRange = new Map<string, any[]>();
     for (const e of einsaetzeRange) {
       const k = e.baustelle_id as string;
@@ -218,11 +218,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const k = b.id as string;
       const eList = byBRange.get(k) || [];
 
-      // Zähler im Zeitraum
+      // ZÃ¤hler im Zeitraum
       const geplant = eList.filter((e) => String(e.status || "") === "geplant").length;
       const erledigt = eList.filter((e) => String(e.status || "") === "erledigt").length;
 
-      // Durchgänge gesamt = distinct erledigt-Tage im Zeitraum
+      // DurchgÃ¤nge gesamt = distinct erledigt-Tage im Zeitraum
       const erledigtDates = Array.from(
         new Set(
           eList
@@ -245,7 +245,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         sumMA += ma;
       }
 
-      // Work-Flags: Anzahl erledigter Einsätze im Zeitraum mit Flag=true
+      // Work-Flags: Anzahl erledigter EinsÃ¤tze im Zeitraum mit Flag=true
       const work = {
         rs: eList.filter((e) => String(e.status || "") === "erledigt" && !!e.work_rs).length,
         hs: eList.filter((e) => String(e.status || "") === "erledigt" && !!e.work_hs).length,
@@ -265,17 +265,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       let lastInfo: string | null = null;
       const lastRow = lastDetailMap.get(k);
       if (last && lastRow) {
-        const von = toHM(lastRow.time_von) || "—";
-        const bis = toHM(lastRow.time_bis) || "—";
+        const von = toHM(lastRow.time_von) || "â€”";
+        const bis = toHM(lastRow.time_bis) || "â€”";
         const p = Number((lastRow as any).pause_min ?? 0);
         const m3 = Number(lastRow.schnittgut_sum_m3 || 0);
-        const parts = [`${von}–${bis}`];
+        const parts = [`${von}â€“${bis}`];
         if (p > 0) parts.push(`Pause ${p} min`);
-        if (Number.isFinite(m3) && m3 > 0) parts.push(`${m3.toFixed(2)} m³`);
+        if (Number.isFinite(m3) && m3 > 0) parts.push(`${m3.toFixed(2)} mÂ³`);
         lastInfo = parts.join(", ");
       }
 
-      // Nächster fällig: bevorzugt geplanten Termin, sonst aus Rhythmus (Default 14 Tage)
+      // NÃ¤chster fÃ¤llig: bevorzugt geplanten Termin, sonst aus Rhythmus (Default 14 Tage)
       const rhythm = 14;
       let naechster: string | null = null;
       if (nextPlannedByB.has(k)) {
@@ -291,7 +291,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       let overdue = 0;
       if (naechster) {
         const diff = daysDiff(today, naechster);
-        overdue = Math.max(0, -diff); // diff < 0 => überfällig
+        overdue = Math.max(0, -diff); // diff < 0 => Ã¼berfÃ¤llig
       }
 
       out.push({
@@ -305,7 +305,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         kunden_nr: b.kunden_nr ?? null,
 
         erster_durchgang: erster,
-        rhythmus_tage: 14, // Default; tatsächliche Fälligkeit kann durch geplanten Termin kommen
+        rhythmus_tage: 14, // Default; tatsÃ¤chliche FÃ¤lligkeit kann durch geplanten Termin kommen
         naechster_faellig_am: naechster,
         ueberfaellig_tage: overdue,
 

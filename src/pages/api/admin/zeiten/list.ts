@@ -5,7 +5,7 @@ import { getSupabaseAdmin } from "../../../../lib/supabaseAdmin";
 import { assertBasicAuth } from "../_basicAuth";
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
-  // Optionaler BasicAuth-Schutz für Admin-APIs
+  // Optionaler BasicAuth-Schutz fÃƒÂ¼r Admin-APIs
   if (typeof assertBasicAuth === "function" && !assertBasicAuth(req, res)) return;
 
   if (req.method !== "GET") {

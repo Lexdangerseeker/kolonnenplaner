@@ -1,4 +1,4 @@
-﻿import type { NextApiRequest, NextApiResponse } from "next";
+import type { NextApiRequest, NextApiResponse } from "next";
 import { getSupabaseAdmin } from "../../../../lib/supabaseAdmin";
 import { verify as verifyAuth, getCookie as getCookieAuth } from "../../../../lib/maAuth";
 import { verifyJWT } from "../../../../lib/maJwt";
@@ -7,13 +7,11 @@ const MIN_PER_Q = 15;
 const WINTER_LIMIT_MIN = 7*60 + 30;
 
 function hmToMin(hm: string | null): number | null {
-  if (hm == null) return null;
-  const s = String(hm).trim().replace(".", ":"); // "HH:MM" oder "HH:MM:SS"
-  const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(s);
+  if (!hm) return null;
+  const m = /^(\d{1,2}):(\d{2})$/.exec(hm.trim());
   if (!m) return null;
-  const h = parseInt(m[1], 10), mi = parseInt(m[2], 10);
-  if (Number.isNaN(h) || Number.isNaN(mi)) return null;
-  return h * 60 + mi;
+  const h = +m[1], mi = +m[2];
+  return h*60 + mi;
 }
 function roundQuarter(mins: number) {
   return Math.max(0, Math.round(mins / MIN_PER_Q) * MIN_PER_Q);
@@ -26,7 +24,7 @@ function hasWinterTag(note?: string | null) {
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== "GET") { res.setHeader("Allow","GET"); return res.status(405).end(); }
   try {
-    // Session (neu → alt)
+    // Session (neu â†’ alt)
     const tokSess = getCookieAuth(req, "ma_sess") || "";
     const sessAuth = tokSess ? (verifyAuth(tokSess) as { sub?: string; vorname?: string; nachname?: string }) : null;
     let ma_id = sessAuth?.sub as string | undefined;
@@ -41,21 +39,21 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (!ma_id) return res.status(401).json({ error: "Nicht eingeloggt" });
 
     const from = (req.query.from as string) || "";
-    const to   = (req.query.to   as string) || "";
+    const to = (req.query.to as string) || "";
 
     const sb = getSupabaseAdmin();
     let q = sb.from("ma_arbeitszeit").select("*").eq("ma_id", ma_id).order("datum");
     if (from) q = q.gte("datum", from);
-    if (to)   q = q.lte("datum", to);
+    if (to) q = q.lte("datum", to);
 
     const { data, error } = await q;
     if (error) return res.status(400).json({ error: error.message });
 
     const rows = (data || []).map((r: any) => {
       const isWork = r.art === "arbeit";
-      const start  = hmToMin(r.time_von);
-      const end    = hmToMin(r.time_bis);
-      const pause  = Number(r.pause_min ?? 0);
+      const start = hmToMin(r.time_von);
+      const end = hmToMin(r.time_bis);
+      const pause = Number(r.pause_min ?? 0);
 
       let net = 0;
       if (isWork && start != null && end != null) {
@@ -73,8 +71,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
       return {
         ...r,
-        hours_q:  +(netRounded / 60).toFixed(2),
-        hours_w_q:+(weightedRounded / 60).toFixed(2),
+        hours_q: +(netRounded / 60).toFixed(2),
+        hours_w_q: +(weightedRounded / 60).toFixed(2),
       };
     });
 

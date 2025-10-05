@@ -33,7 +33,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     const sb = getSupabaseAdmin();
 
-    // Prüfen, ob das Objekt im Storage existiert (via signed URL)
+    // PrÃƒÆ’Ã‚Â¼fen, ob das Objekt im Storage existiert (via signed URL)
     const chk = await sb.storage.from(BUCKET).createSignedUrl(storagePath, 60);
     if (chk.error || !chk.data?.signedUrl) {
       return res.status(404).json({ error: "Datei im Storage nicht gefunden" });
@@ -52,17 +52,18 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       }).select("id").single();
 
       if (ins.error) {
-        // Tabelle existiert nicht? (42P01) -> weich zurückfallen
-        // Andere Fehler: trotzdem weich zurückfallen, damit der Upload-Fluss nie blockiert
+        // Tabelle existiert nicht? (42P01) -> weich zurÃƒÆ’Ã‚Â¼ckfallen
+        // Andere Fehler: trotzdem weich zurÃƒÆ’Ã‚Â¼ckfallen, damit der Upload-Fluss nie blockiert
         // console.log("attach insert warning:", ins.error);
         return res.status(200).json({ ok: true, noDB: true, warning: ins.error.message });
       }
       return res.status(200).json({ ok: true, id: ins.data.id });
     } catch {
-      // Falls die Tabelle fehlt oder Schema anders ist: weich zurückfallen
+      // Falls die Tabelle fehlt oder Schema anders ist: weich zurÃƒÆ’Ã‚Â¼ckfallen
       return res.status(200).json({ ok: true, noDB: true });
     }
   } catch (e:any) {
     return res.status(500).json({ error: e?.message || String(e) });
   }
 }
+

@@ -9,7 +9,7 @@ type Body = {
   time_bis?: string;    // "HH:MM"
   pause_min?: number;   // optional (Minuten)
   crew_size?: number;   // optional (Anzahl Mitarbeitende im Einsatz)
-  dauer_hours?: number; // optional (falls direkt übergeben)
+  dauer_hours?: number; // optional (falls direkt Ã¼bergeben)
 };
 
 function isISODate(s?: string) {
@@ -53,7 +53,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       d = `${y}-${m}-${dd}`;
     }
 
-    // Dauer berechnen (wenn nicht direkt übergeben)
+    // Dauer berechnen (wenn nicht direkt Ã¼bergeben)
     let durH: number | null = null;
     if (typeof dauer_hours === "number" && isFinite(dauer_hours)) {
       durH = clamp(Math.round(dauer_hours * 100) / 100, 0, 24);
@@ -65,7 +65,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const pause = Math.max(0, Math.floor(Number(pause_min || 0)));
       const mins = end - start - pause;
       if (mins < 0) {
-        return res.status(400).json({ error: "time_bis liegt vor time_von oder Pause zu groß" });
+        return res.status(400).json({ error: "time_bis liegt vor time_von oder Pause zu groÃŸ" });
       }
       durH = clamp(Math.round((mins / 60) * 100) / 100, 0, 24);
     }
@@ -74,7 +74,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     const sb = getSupabaseAdmin();
 
-    // 1) Zeile in einsatz_arbeitszeit einfügen
+    // 1) Zeile in einsatz_arbeitszeit einfÃ¼gen
     const payload: Record<string, any> = {
       einsatz_id,
       datum: d,
@@ -94,7 +94,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(400).json({ error: ins.error.message });
     }
 
-    // 2) Aggregation für den zugehörigen Einsatz neu berechnen
+    // 2) Aggregation fÃ¼r den zugehÃ¶rigen Einsatz neu berechnen
     //    - dauer_total = Summe aller dauer_hours
     //    - ma_stunden_total = Summe (dauer_hours * crew_size)
     const agg = await sb

@@ -47,13 +47,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     .maybeSingle();
 
   if (dup.error) {
-    // bei maybeSingle kommt error, wenn none – ignorieren
+    // bei maybeSingle kommt error, wenn none â€“ ignorieren
     if (dup.error.code && dup.error.code !== "PGRST116") {
       return res.status(500).json({ error: dup.error.message, stage: "check-dup" });
     }
   } else if (dup.data) {
     return res.status(207).json({
-      warn: "Für diese Baustelle existiert heute bereits ein erledigter Eintrag. Es wird nichts doppelt gezählt.",
+      warn: "FÃ¼r diese Baustelle existiert heute bereits ein erledigter Eintrag. Es wird nichts doppelt gezÃ¤hlt.",
     });
   }
 
@@ -87,10 +87,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(500).json({ error: insert.error.message, stage: "insert-done" });
   }
 
-  // 4) Auto-Plan: nächster geplanter Termin
+  // 4) Auto-Plan: nÃ¤chster geplanter Termin
   const nextDate = next_override || addDaysISO(datum, Number(rhythmus_tage)||21);
 
-  // Manche DBs haben NOT NULL auf time_von/time_bis – setze neutrale Defaultzeiten
+  // Manche DBs haben NOT NULL auf time_von/time_bis â€“ setze neutrale Defaultzeiten
   const plan = await sb.from("einsatz").insert({
     baustelle_id,
     datum: nextDate,
@@ -100,14 +100,14 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     crew_size: 1,
   });
 
-  // Wenn das Planen scheitert, trotzdem 200 mit Hinweis (nichts löschen)
+  // Wenn das Planen scheitert, trotzdem 200 mit Hinweis (nichts lÃ¶schen)
   if (plan.error) {
     return res.status(200).json({
       ok: true,
-      message: "Erledigt gespeichert. Nächster Termin konnte nicht geplant werden (siehe Hinweis).",
+      message: "Erledigt gespeichert. NÃ¤chster Termin konnte nicht geplant werden (siehe Hinweis).",
       hint: plan.error.message,
     });
   }
 
-  return res.status(200).json({ ok: true, message: "Erledigt + nächster Termin geplant." });
+  return res.status(200).json({ ok: true, message: "Erledigt + nÃ¤chster Termin geplant." });
 }

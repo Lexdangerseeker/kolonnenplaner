@@ -12,7 +12,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   try {
     const sb = getSupabaseAdmin();
 
-    // Beispiel-Export: Einsätze mit Baustellen-Namen
+    // Beispiel-Export: EinsÃƒÂ¤tze mit Baustellen-Namen
     const { data, error } = await sb
       .from("einsatz")
       .select(`
@@ -26,7 +26,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     if (error) return res.status(400).json({ error: error.message });
 
-    // Rohdaten als JSON zurück (für Excel-Download verwendest du deinen ExportButton)
+    // Rohdaten als JSON zurÃƒÂ¼ck (fÃƒÂ¼r Excel-Download verwendest du deinen ExportButton)
     return res.status(200).json({ rows: data ?? [] });
   } catch (e: any) {
     console.error(e);

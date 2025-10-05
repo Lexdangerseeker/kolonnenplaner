@@ -1,0 +1,150 @@
+﻿import type { NextApiRequest, NextApiResponse } from "next";
+import { getSupabaseAdmin } from "../../../../lib/supabaseAdmin";
+
+/*
+Bridge strategy:
+- Primary: table "winterdienst_baustellen"
+- Fallback A: table "baustellen" with typ='winterdienst'
+- Fallback B: if column "typ" does not exist (SQLSTATE 42703), query "baustellen" without the typ filter.
+- Optional filter by ?kolonne=1..3 in all cases.
+*/
+
+type WDB = {
+  id?: string;
+  projektnr?: string | null;
+  name?: string | null;
+  adresse?: string | null;
+  plz?: string | null;
+  ort?: string | null;
+  kolonne?: number | null;
+  reihenfolge?: number | null;
+  aktiv?: boolean | null;
+  hinweis?: string | null;
+};
+
+function mapGenericToWD(row: any): WDB {
+  return {
+    id: row?.id ?? null,
+    projektnr: row?.projektnr ?? row?.projekt_nr ?? null,
+    name: row?.name ?? row?.bezeichnung ?? null,
+    adresse: row?.adresse ?? null,
+    plz: row?.plz ?? null,
+    ort: row?.ort ?? null,
+    kolonne: row?.kolonne ?? null,
+    reihenfolge: row?.reihenfolge ?? row?.sort ?? null,
+    aktiv: (row?.aktiv ?? row?.active ?? true) as boolean,
+    hinweis: row?.hinweis ?? row?.bemerkung ?? null,
+  };
+}
+
+function isUndefinedTable(err: any): boolean {
+  const s = String(err && (err.code || err.details || err.message) || "");
+  return s.includes("42P01") || /undefined table|relation .* does not exist/i.test(s);
+}
+function isUndefinedColumn(err: any): boolean {
+  const s = String(err && (err.code || err.details || err.message) || "");
+  return s.includes("42703") || /undefined column/i.test(s);
+}
+
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  const sb = getSupabaseAdmin();
+
+  if (req.method === "GET") {
+    try {
+      const kol = Number(req.query.kolonne || 0);
+
+      // Primary: winterdienst_baustellen
+      let q = sb.from("winterdienst_baustellen").select("*").eq("aktiv", true)
+        .order("kolonne", { ascending: true })
+        .order("reihenfolge", { ascending: true });
+      if (kol) q = q.eq("kolonne", kol);
+
+      let r = await q;
+      let items: any[] = [];
+
+      if (!r.error) {
+        items = Array.isArray(r.data) ? r.data : [];
+      }
+
+      // Fallbacks
+      if ((r.error && isUndefinedTable(r.error)) || items.length === 0) {
+        // Fallback A: baustellen with typ='winterdienst'
+        try {
+          let qb = sb.from("baustellen").select("*").eq("typ", "winterdienst")
+            .order("kolonne", { ascending: true })
+            .order("reihenfolge", { ascending: true });
+          if (kol) qb = qb.eq("kolonne", kol);
+          const fb = await qb;
+          if (!fb.error) {
+            items = (fb.data || []).map(mapGenericToWD);
+          } else if (isUndefinedColumn(fb.error)) {
+            // Fallback B: same table but without 'typ' filter
+            let qb2 = sb.from("baustellen").select("*")
+              .order("kolonne", { ascending: true })
+              .order("reihenfolge", { ascending: true });
+            if (kol) qb2 = qb2.eq("kolonne", kol);
+            const fb2 = await qb2;
+            if (fb2.error) return res.status(400).json({ error: fb2.error.message });
+            items = (fb2.data || []).map(mapGenericToWD);
+          } else {
+            return res.status(400).json({ error: fb.error.message });
+          }
+        } catch (e: any) {
+          return res.status(500).json({ error: e?.message || String(e) });
+        }
+      }
+
+      res.setHeader("Cache-Control", "no-store, max-age=0");
+      return res.status(200).json({ items });
+    } catch (e: any) {
+      return res.status(500).json({ error: e?.message || String(e) });
+    }
+  }
+
+  if (req.method === "POST" || req.method === "PATCH") {
+    try {
+      const body = (req.body || {}) as WDB & { id?: string };
+      const up: WDB = {
+        projektnr: body.projektnr ?? null,
+        name: body.name ?? null,
+        adresse: body.adresse ?? null,
+        plz: body.plz ?? null,
+        ort: body.ort ?? null,
+        kolonne: body.kolonne ?? null,
+        reihenfolge: body.reihenfolge ?? null,
+        aktiv: (body.aktiv ?? true) as boolean,
+        hinweis: body.hinweis ?? null,
+      };
+
+      if (req.method === "POST") {
+        const ins = await sb.from("winterdienst_baustellen").insert(up).select().single();
+        if (ins.error && isUndefinedTable(ins.error)) {
+          // fallback: baustellen with typ='winterdienst'
+          const ins2 = await sb.from("baustellen").insert({ ...up, typ: "winterdienst" }).select().single();
+          if (ins2.error) return res.status(400).json({ error: ins2.error.message });
+          return res.status(200).json({ item: mapGenericToWD(ins2.data) });
+        }
+        if (ins.error) return res.status(400).json({ error: ins.error.message });
+        return res.status(200).json({ item: ins.data });
+      }
+
+      // PATCH
+      const id = (body as any).id;
+      if (!id) return res.status(400).json({ error: "id fehlt" });
+
+      const upd = await sb.from("winterdienst_baustellen").update(up).eq("id", id).select().single();
+      if (upd.error && isUndefinedTable(upd.error)) {
+        const upd2 = await sb.from("baustellen").update({ ...up, typ: "winterdienst" }).eq("id", id).select().maybeSingle();
+        if (upd2.error) return res.status(400).json({ error: upd2.error.message });
+        return res.status(200).json({ item: upd2.data ? mapGenericToWD(upd2.data) : null });
+      }
+      if (upd.error) return res.status(400).json({ error: upd.error.message });
+      return res.status(200).json({ item: upd.data });
+    } catch (e: any) {
+      return res.status(500).json({ error: e?.message || String(e) });
+    }
+  }
+
+  res.setHeader("Allow", "GET, POST, PATCH");
+  return res.status(405).end();
+}

@@ -28,7 +28,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     const files = li.data || [];
 
-    // Für jedes Objekt eine Download-URL signieren (10 Min)
+    // FÃƒÆ’Ã‚Â¼r jedes Objekt eine Download-URL signieren (10 Min)
     const items = await Promise.all(
       files.map(async (f: any) => {
         const path = `${id}/${f.name}`;
@@ -49,3 +49,4 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(500).json({ error: e?.message || String(e) });
   }
 }
+

@@ -36,7 +36,7 @@ export default function HeuteZeiten() {
   async function load() {
     setErr(null); setLoading(true);
     try {
-      // Schritt 1: Einsätze HEUTE holen (ohne FK Join)
+      // Schritt 1: EinsÃ¤tze HEUTE holen (ohne FK Join)
       const { data: einsaetze, error } = await sb
         .from("einsatz")
         .select("id, datum, baustelle_id, dauer_hours, crew_size, schnittgut_sum_m3, entsorgung_m3")
@@ -58,7 +58,7 @@ export default function HeuteZeiten() {
 
       if (list.length === 0) { setAgg([]); return; }
 
-      // Schritt 2: zugehörige Baustellen in EINEM Call laden
+      // Schritt 2: zugehÃ¶rige Baustellen in EINEM Call laden
       const ids = [...new Set(list.map(r => r.baustelle_id))];
       const { data: baustellen, error: bErr } = await sb
         .from("baustelle")
@@ -102,12 +102,12 @@ export default function HeuteZeiten() {
   return (
     <main className="p-6 max-w-6xl mx-auto space-y-6">
       <header className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Statistik · Heute</h1>
+        <h1 className="text-2xl font-bold">Statistik Â· Heute</h1>
         <nav className="text-sm flex gap-3">
           <Link className="underline" href="/">Start</Link>
           <Link className="underline" href="/admin/baustellen">Baustellen</Link>
-          <Link className="underline" href="/einsaetze">Einsätze</Link>
-          <Link className="underline" href="/einsaetzeMH">Einsätze (MA)</Link>
+          <Link className="underline" href="/einsaetze">EinsÃ¤tze</Link>
+          <Link className="underline" href="/einsaetzeMH">EinsÃ¤tze (MA)</Link>
         </nav>
       </header>
 
@@ -115,12 +115,12 @@ export default function HeuteZeiten() {
         <div className="px-4 py-3 border-b flex items-center justify-between">
           <div className="font-semibold">Erfasste Arbeitszeiten pro Baustelle ({todayISO()})</div>
           <button className="text-sm border rounded px-3 py-1 hover:bg-black/5" onClick={load} disabled={loading}>
-            {loading ? "Aktualisiere…" : "Aktualisieren"}
+            {loading ? "Aktualisiereâ€¦" : "Aktualisieren"}
           </button>
         </div>
 
         {err && <div className="p-4 text-sm text-red-700">Fehler: {err}</div>}
-        {!err && loading && <div className="p-4 text-sm">Lade…</div>}
+        {!err && loading && <div className="p-4 text-sm">Ladeâ€¦</div>}
         {!err && !loading && agg.length === 0 && (
           <div className="p-4 text-sm opacity-70">Heute wurden noch keine Arbeitszeiten erfasst.</div>
         )}
@@ -133,8 +133,8 @@ export default function HeuteZeiten() {
                   <th className="text-left px-3 py-2">Baustelle</th>
                   <th className="text-right px-3 py-2">Zeit gesamt (h)</th>
                   <th className="text-right px-3 py-2">Personen gesamt</th>
-                  <th className="text-right px-3 py-2">Schnittgut (m³)</th>
-                  <th className="text-right px-3 py-2 opacity-70"># Einträge</th>
+                  <th className="text-right px-3 py-2">Schnittgut (mÂ³)</th>
+                  <th className="text-right px-3 py-2 opacity-70"># EintrÃ¤ge</th>
                 </tr>
               </thead>
               <tbody>
@@ -142,7 +142,7 @@ export default function HeuteZeiten() {
                   <tr key={r.baustelle_id} className="border-t">
                     <td className="px-3 py-2">
                       <div className="font-medium">
-                        {(r.nummer ? `${r.nummer} · ` : "") + (r.name ?? "—")}
+                        {(r.nummer ? `${r.nummer} Â· ` : "") + (r.name ?? "â€”")}
                       </div>
                     </td>
                     <td className="px-3 py-2 text-right font-mono">{r.zeit_h.toFixed(2)}</td>
@@ -178,7 +178,7 @@ export default function HeuteZeiten() {
       <section className="rounded-xl border">
         <div className="px-4 py-3 border-b font-semibold">Rohdaten (heute)</div>
         {rows.length === 0 ? (
-          <div className="p-4 text-sm opacity-70">Keine Einträge.</div>
+          <div className="p-4 text-sm opacity-70">Keine EintrÃ¤ge.</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
@@ -188,7 +188,7 @@ export default function HeuteZeiten() {
                   <th className="text-left px-2 py-2">Datum</th>
                   <th className="text-right px-2 py-2">h</th>
                   <th className="text-right px-2 py-2">Crew</th>
-                  <th className="text-right px-2 py-2">m³</th>
+                  <th className="text-right px-2 py-2">mÂ³</th>
                 </tr>
               </thead>
               <tbody>

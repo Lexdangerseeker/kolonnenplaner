@@ -49,6 +49,27 @@ export default function AdminBaustellenPage() {
   const [bStart, setBStart] = useState(todayISO());
   const [loading, setLoading] = useState(false);
 
+  // --- NEU: optionaler Typ-Filter aus der URL (?typ=bautechnik|winterdienst|allgemein)
+  const [typFilter, setTypFilter] = useState<string | null>(null);
+  useEffect(() => {
+    try {
+      if (typeof window !== "undefined") {
+        const t = new URLSearchParams(window.location.search).get("typ");
+        const ok = t === "bautechnik" || t === "winterdienst" || t === "allgemein";
+        setTypFilter(ok ? t : null);
+      }
+    } catch {}
+  }, []);
+
+  function typeOf(b: any): string | null {
+    // nutzt spätere Spalte b.typ; solange nicht vorhanden -> null
+    return (b && (b as any).typ) ? String((b as any).typ) : null;
+  }
+  function filt(list: Baustelle[]): Baustelle[] {
+    if (!typFilter) return list;
+    return list.filter((b) => typeOf(b) === typFilter);
+  }
+
   async function load() {
     const { data, error } = await sb
       .from("baustelle")
@@ -125,26 +146,31 @@ export default function AdminBaustellenPage() {
   }
 
   async function hardDelete(id: string) {
-    if (!confirm("Wirklich endgültig löschen? (inkl. Einsätze)")) return;
+    if (!confirm("Wirklich endgÃ¼ltig lÃ¶schen? (inkl. EinsÃ¤tze)")) return;
     const eDel = await sb.from("einsatz").delete().eq("baustelle_id", id);
     if (eDel.error)
-      return setMsg("Fehler beim Löschen der Einsätze: " + eDel.error.message);
+      return setMsg("Fehler beim LÃ¶schen der EinsÃ¤tze: " + eDel.error.message);
     const bDel = await sb.from("baustelle").delete().eq("id", id);
     if (bDel.error)
-      return setMsg("Fehler beim Löschen der Baustelle: " + bDel.error.message);
+      return setMsg("Fehler beim LÃ¶schen der Baustelle: " + bDel.error.message);
     await load();
-    setMsg("Endgültig gelöscht.");
+    setMsg("EndgÃ¼ltig gelÃ¶scht.");
   }
 
   return (
     <main className="p-6 max-w-6xl mx-auto">
       <div className="flex items-center justify-between mb-4">
-        <h1 className="text-2xl font-bold">Admin · Baustellen</h1>
+        <h1 className="text-2xl font-bold">Admin Â· Baustellen</h1>
         <nav className="text-sm flex gap-3">
           <Link href="/admin">Zur Admin-Startseite</Link>
           <Link href="/admin/mitarbeiter">Mitarbeiter</Link>
         </nav>
       </div>
+      {typFilter && (
+        <div className="text-xs p-2 rounded border bg-yellow-50 mb-3">
+          Filter: Typ <strong>{typFilter}</strong>. {aktiv.concat(archiv).every((b:any)=>!("typ" in b)) ? "Hinweis: Spalte \"typ\" noch nicht in der Tabelle – Anzeige ggf. ohne Filter." : ""}
+        </div>
+      )}
 
       {msg && (
         <div className="text-sm p-2 rounded border bg-yellow-50 mb-4">
@@ -209,7 +235,7 @@ export default function AdminBaustellenPage() {
           </label>
 
           <label className="grid gap-1">
-            <span className={T.lbl}>Durchgänge/Jahr</span>
+            <span className={T.lbl}>DurchgÃ¤nge/Jahr</span>
             <input
               className={T.inp}
               type="number"
@@ -231,7 +257,7 @@ export default function AdminBaustellenPage() {
                 )
               }
             >
-              <option value="">— kein Rhythmus —</option>
+              <option value="">â€” kein Rhythmus â€”</option>
               <option value="14">alle 14 Tage</option>
               <option value="21">alle 21 Tage</option>
               <option value="28">alle 28 Tage</option>
@@ -250,7 +276,7 @@ export default function AdminBaustellenPage() {
 
           <div className="md:col-span-3">
             <button className={T.btn} disabled={loading} type="submit">
-              {loading ? "Speichere…" : "Baustelle anlegen"}
+              {loading ? "Speichereâ€¦" : "Baustelle anlegen"}
             </button>
           </div>
         </form>
@@ -258,7 +284,7 @@ export default function AdminBaustellenPage() {
 
       <BaustellenList
         title="Baustellen (aktiv)"
-        rows={aktiv}
+        rows={filt(aktiv)}
         onToggle={toggleAktiv}
         onSave={saveEdit}
         onHardDelete={hardDelete}
@@ -266,7 +292,7 @@ export default function AdminBaustellenPage() {
 
       <BaustellenList
         title="Baustellen (archiviert)"
-        rows={archiv}
+        rows={filt(archiv)}
         onToggle={toggleAktiv}
         onSave={saveEdit}
         onHardDelete={hardDelete}
@@ -312,7 +338,7 @@ function BaustellenList({
     <section className={T.box}>
       <h2 className="font-semibold mb-3">{title}</h2>
       {rows.length === 0 ? (
-        <div className="text-sm opacity-70">Keine Einträge.</div>
+        <div className="text-sm opacity-70">Keine EintrÃ¤ge.</div>
       ) : (
         <ul className="divide-y">
           {rows.map((b) => {
@@ -325,7 +351,7 @@ function BaustellenList({
                 >
                   <div>
                     <div className="font-medium">
-                      {b.nummer ? `${b.nummer} · ` : ""}
+                      {b.nummer ? `${b.nummer} Â· ` : ""}
                       {b.name}
                     </div>
                     <div className="text-xs opacity-80">
@@ -333,7 +359,7 @@ function BaustellenList({
                       {(b.projekt_nr || b.kunden_nr) && (
                         <>
                           {" "}
-                          · PN: {b.projekt_nr || "—"} · KN: {b.kunden_nr || "—"}
+                          Â· PN: {b.projekt_nr || "â€”"} Â· KN: {b.kunden_nr || "â€”"}
                         </>
                       )}
                     </div>
@@ -350,7 +376,7 @@ function BaustellenList({
                         className={T.btn + " text-red-600"}
                         onClick={() => onHardDelete(b.id)}
                       >
-                        Endgültig löschen
+                        EndgÃ¼ltig lÃ¶schen
                       </button>
                     )}
                   </div>
@@ -440,7 +466,7 @@ function BaustellenList({
                           e.target.value === "" ? null : Number(e.target.value),
                       }))
                     }
-                    placeholder="Durchgänge/Jahr"
+                    placeholder="DurchgÃ¤nge/Jahr"
                   />
                   <select
                     className={T.inp}
@@ -455,7 +481,7 @@ function BaustellenList({
                       }))
                     }
                   >
-                    <option value="">— kein Rhythmus —</option>
+                    <option value="">â€” kein Rhythmus â€”</option>
                     <option value="14">alle 14 Tage</option>
                     <option value="21">alle 21 Tage</option>
                     <option value="28">alle 28 Tage</option>
@@ -488,3 +514,4 @@ function BaustellenList({
     </section>
   );
 }
+

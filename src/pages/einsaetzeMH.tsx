@@ -35,7 +35,7 @@ function Badge({ label, value }: { label: string; value: number }) {
   );
 }
 
-/** --- Kolonnen-Einstellungen (Name + Größe) --- */
+/** --- Kolonnen-Einstellungen (Name + GrÃ¶ÃŸe) --- */
 function CrewSettingsGate(){
   const [open,setOpen]=useState(false);
   const [mounted,setMounted]=useState(false);
@@ -64,12 +64,12 @@ function CrewSettingsGate(){
       <div className="flex items-center justify-between gap-3">
         <div className="text-sm">
           <span className="opacity-70">Kolonne:</span>{" "}
-          <strong>{mounted ? (name || "Kolonne") : "–"}</strong>
-          <span className="opacity-70 ml-3">Größe:</span>{" "}
+          <strong>{mounted ? (name || "Kolonne") : "â€“"}</strong>
+          <span className="opacity-70 ml-3">GrÃ¶ÃŸe:</span>{" "}
           <strong>{mounted ? size : 2}</strong>
         </div>
         {mounted && !open && (
-          <button className="border rounded px-2 py-1 text-xs" onClick={()=>setOpen(true)}>Ändern</button>
+          <button className="border rounded px-2 py-1 text-xs" onClick={()=>setOpen(true)}>Ã„ndern</button>
         )}
       </div>
       {mounted && open && (
@@ -79,7 +79,7 @@ function CrewSettingsGate(){
             <input className="border rounded px-2 py-1" value={name} onChange={e=>setName(e.target.value)} placeholder="z. B. Kolonne A" />
           </label>
           <label className="grid gap-1">
-            <span className="text-xs">Kolonnengröße</span>
+            <span className="text-xs">KolonnengrÃ¶ÃŸe</span>
             <input type="number" min={1} className="border rounded px-2 py-1" value={size} onChange={e=>setSize(Math.max(1,parseInt(e.target.value||"1",10)))} />
           </label>
           <div className="sm:col-span-2 flex gap-2">
@@ -108,7 +108,7 @@ function DurchgangForm({ baustelle, onClose, onSaved }:{ baustelle:BaustelleOut;
   const nextAuto=useMemo(()=>!datum||!Number.isFinite(rhythmus)?"":addDaysISO(datum,rhythmus),[datum,rhythmus]);
   function endeJetzt(){ setBis(nowHM()); }
   async function save(e:React.FormEvent){ e.preventDefault(); setErr(null);
-    if (baustelle.arbeitstage?.includes(datum)) { setErr("Für dieses Datum wurde bereits ein Durchgang erfasst."); return; }
+    if (baustelle.arbeitstage?.includes(datum)) { setErr("FÃ¼r dieses Datum wurde bereits ein Durchgang erfasst."); return; }
     setBusy(true);
     try{
       const r=await fetch("/api/ma/einsatz/erledigt",{method:"POST",headers:{ "Content-Type":"application/json"},
@@ -131,11 +131,11 @@ function DurchgangForm({ baustelle, onClose, onSaved }:{ baustelle:BaustelleOut;
       <label className="grid gap-1"><span className="text-xs">Von</span><input type="time" className="border rounded px-2 py-1" value={von} onChange={e=>setVon(e.target.value)} /></label>
       <label className="grid gap-1"><span className="text-xs">Bis</span><div className="flex gap-2"><input type="time" className="border rounded px-2 py-1 flex-1" value={bis} onChange={e=>setBis(e.target.value)} /><button type="button" className="border rounded px-2 py-1 text-xs" onClick={endeJetzt}>Ende jetzt</button></div></label>
       <label className="grid gap-1"><span className="text-xs">Pause (Min)</span><input type="number" min={0} className="border rounded px-2 py-1" value={pause} onChange={e=>setPause(parseInt(e.target.value||"0",10))} /></label>
-      <label className="grid gap-1"><span className="text-xs">Entsorgung (m³)</span><input type="number" step={0.01} min={0} className="border rounded px-2 py-1" value={m3} onChange={e=>setM3(e.target.value)} /></label>
+      <label className="grid gap-1"><span className="text-xs">Entsorgung (mÂ³)</span><input type="number" step={0.01} min={0} className="border rounded px-2 py-1" value={m3} onChange={e=>setM3(e.target.value)} /></label>
       <label className="grid gap-1"><span className="text-xs">Menge der Mitarbeiter</span><input type="number" min={1} className="border rounded px-2 py-1" value={crew} onChange={e=>setCrew(Math.max(1,parseInt(e.target.value||"1",10)))} /></label>
       <div className="lg:col-span-6 grid sm:grid-cols-2 gap-2">
-        <div className="grid gap-1"><span className="text-xs">Nächster Termin (Vorschlag)</span><input className="border rounded px-2 py-1 bg-black/5" value={nextAuto} readOnly /></div>
-        <label className="grid gap-1"><span className="text-xs">Nächster Termin (optional manuell)</span><input type="date" className="border rounded px-2 py-1" value={nextMan} onChange={e=>setNextMan(e.target.value)} /></label>
+        <div className="grid gap-1"><span className="text-xs">NÃ¤chster Termin (Vorschlag)</span><input className="border rounded px-2 py-1 bg-black/5" value={nextAuto} readOnly /></div>
+        <label className="grid gap-1"><span className="text-xs">NÃ¤chster Termin (optional manuell)</span><input type="date" className="border rounded px-2 py-1" value={nextMan} onChange={e=>setNextMan(e.target.value)} /></label>
       </div>
       <div className="lg:col-span-6 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[12px]">
         <label className="inline-flex items-center gap-2"><input type="checkbox" checked={rs} onChange={e=>setRS(e.target.checked)} /> RS</label>
@@ -149,7 +149,7 @@ function DurchgangForm({ baustelle, onClose, onSaved }:{ baustelle:BaustelleOut;
       </div>
       {err && <div className="lg:col-span-6 text-xs text-red-600">{err}</div>}
       <div className="lg:col-span-6 flex gap-2">
-        <button className="border rounded px-3 py-1 text-sm" type="submit" disabled={busy}>{busy?"Speichert…":"Erledigt speichern"}</button>
+        <button className="border rounded px-3 py-1 text-sm" type="submit" disabled={busy}>{busy?"Speichertâ€¦":"Erledigt speichern"}</button>
         <button className="border rounded px-3 py-1 text-sm" type="button" onClick={onClose}>Abbrechen</button>
       </div>
     </form>
@@ -208,23 +208,23 @@ function PrioEditor({
         <span className="text-xs">Hinweis (optional)</span>
         <input
           className="border rounded px-2 py-1"
-          placeholder="z. B. Kunde wünscht 09:00"
+          placeholder="z. B. Kunde wÃ¼nscht 09:00"
           value={pr?.note || ""}
           onChange={(e) => upsert(id, { note: e.target.value, enabled: true })}
         />
       </label>
 
       <div className="sm:col-span-5 flex gap-2">
-        <button className="border rounded px-3 py-1" onClick={close}>Schließen</button>
+        <button className="border rounded px-3 py-1" onClick={close}>SchlieÃŸen</button>
         {!!pr?.enabled && (
-          <button className="border rounded px-3 py-1" onClick={() => clear(id)} title="Prio entfernen">Prio löschen</button>
+          <button className="border rounded px-3 py-1" onClick={() => clear(id)} title="Prio entfernen">Prio lÃ¶schen</button>
         )}
       </div>
     </div>
   );
 }
 
-/** --- Seite Durchgänge inkl. Lock + PRIO --- */
+/** --- Seite DurchgÃ¤nge inkl. Lock + PRIO --- */
 export default function Durchgaenge(){
   const [user,setUser]=useState<SessionUser>(null);
   const [items,setItems]=useState<BaustelleOut[]>([]);
@@ -323,7 +323,7 @@ export default function Durchgaenge(){
     if(isPrioToday(it)) return 0;          // PRIO-heute ganz oben
     if(it.ueberfaellig_tage>0) return 1;   // rot
     const d=it.naechster_faellig_am?daysBetween(today,it.naechster_faellig_am):9999;
-    return (d>=0&&d<=4)?2:3;               // gelb, sonst grün
+    return (d>=0&&d<=4)?2:3;               // gelb, sonst grÃ¼n
   }
   const sorted=useMemo(()=>{ const a=[...items];
     a.sort((A,B)=>{ const ra=groupRank(A),rb=groupRank(B); if(ra!==rb) return ra-rb;
@@ -350,15 +350,15 @@ export default function Durchgaenge(){
     <main className="p-6 max-w-6xl mx-auto space-y-4">
       <BlinkStyle />
       <header className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Durchgänge</h1>
+        <h1 className="text-2xl font-bold">DurchgÃ¤nge</h1>
         <nav className="text-sm flex items-center gap-3">
-          {user ? (<><span className="opacity-70">Angemeldet: <strong>{user.nachname}</strong></span><Link className="underline" href="/arbeitszeiten">→ Arbeitstag</Link></>) : (<Link className="underline" href="/arbeitszeiten">Anmelden (Arbeitstag)</Link>)}
+          {user ? (<><span className="opacity-70">Angemeldet: <strong>{user.nachname}</strong></span><Link className="underline" href="/arbeitszeiten">â†’ Arbeitstag</Link></>) : (<Link className="underline" href="/arbeitszeiten">Anmelden (Arbeitstag)</Link>)}
           <Link className="underline" href="/einsaetzeMH">MA-Ansicht</Link>
           <Link className="underline" href="/admin">Admin</Link>
         </nav>
       </header>
 
-      {/* Kolonnen-Name & Größe */}
+      {/* Kolonnen-Name & GrÃ¶ÃŸe */}
       <CrewSettingsGate />
 
       {err && <div className="text-sm p-2 rounded border bg-red-50">{err}</div>}
@@ -366,8 +366,8 @@ export default function Durchgaenge(){
       <section className="rounded-xl border p-4">
         <div className="mb-3 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <button className="border rounded px-3 py-1 text-sm" onClick={load} disabled={busy}>{busy?"Lädt…":"Aktualisieren"}</button>
-            <div className="text-xs opacity-70">Zeitraum: {fmtDE(from)} – {fmtDE(to)}</div>
+            <button className="border rounded px-3 py-1 text-sm" onClick={load} disabled={busy}>{busy?"LÃ¤dtâ€¦":"Aktualisieren"}</button>
+            <div className="text-xs opacity-70">Zeitraum: {fmtDE(from)} â€“ {fmtDE(to)}</div>
           </div>
         </div>
 
@@ -391,7 +391,7 @@ export default function Durchgaenge(){
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <div className="font-medium truncate flex items-center gap-2">
-                        {it.nummer != null ? `${it.nummer} · ` : ""}{it.name || "-"}
+                        {it.nummer != null ? `${it.nummer} Â· ` : ""}{it.name || "-"}
                         {isPrio && (
                           <span className={`text-[10px] px-2 py-0.5 rounded-full border ${isPrioToday(it) ? "border-fuchsia-600" : "border-fuchsia-400"} bg-white`}>
                             PRIO{prioTime ? ` ${prioTime}` : ""}
@@ -410,14 +410,14 @@ export default function Durchgaenge(){
                       <div className="text-xs mt-1 flex flex-wrap gap-x-4 gap-y-1">
                         <span>Letzter: <strong>{fmtDE(last)}</strong></span>
                         <span>Rhythmus: <strong>{it.rhythmus_tage ?? 21} Tage</strong></span>
-                        <span>Nächster: <strong>{fmtDE(it.naechster_faellig_am)}</strong></span>
+                        <span>NÃ¤chster: <strong>{fmtDE(it.naechster_faellig_am)}</strong></span>
                         <span>Prio-Datum: <strong>{fmtDE(prioDate)}</strong></span>
                         <span>Entsorgung gesamt: <strong>{Number(it.sum_schnitt_m3_total || 0).toFixed(2)}</strong></span>
                         {(it as any).sum_mannstunden_total != null || (it as any).sum_stunden_total != null ? (
                           <span>Gesamtstunden: <strong>{Number((((it as any).sum_mannstunden_total ?? (it as any).sum_stunden_total) || 0)).toFixed(2)}</strong></span>
                         ) : null}
                         {it.ueberfaellig_tage > 0 ? (
-                          <span className="text-red-700 font-semibold">Überfällig: {it.ueberfaellig_tage} Tage</span>
+                          <span className="text-red-700 font-semibold">ÃœberfÃ¤llig: {it.ueberfaellig_tage} Tage</span>
                         ) : (<span className="text-green-700">im Rhythmus</span>)}
                       </div>
 
@@ -444,7 +444,7 @@ export default function Durchgaenge(){
                           else await claim(it.baustelle_id);
                         }}
                       >
-                        ✕
+                        âœ•
                       </button>
 
                       <div className="flex flex-col gap-2">
@@ -454,16 +454,16 @@ export default function Durchgaenge(){
                           title="Pflegedurchgang erfassen"
                           disabled={locked && !lockedByMe}
                         >
-                          {showDurchgang[it.baustelle_id] ? "Durchgang schließen" : "Durchgang erfassen"}
+                          {showDurchgang[it.baustelle_id] ? "Durchgang schlieÃŸen" : "Durchgang erfassen"}
                         </button>
 
-                        {/* PRIO öffnen/schließen */}
+                        {/* PRIO Ã¶ffnen/schlieÃŸen */}
                         <button
                           className={`border rounded px-2 py-1 text-xs ${isPrio ? "border-fuchsia-500" : ""}`}
                           onClick={()=>setShowPrioPanel(p=>({...p,[it.baustelle_id]:!p[it.baustelle_id]}))}
                           title="Prio-Termin einstellen"
                         >
-                          {showPrioPanel[it.baustelle_id] ? "Prio schließen" : (isPrio ? "Prio ändern" : "Prio setzen")}
+                          {showPrioPanel[it.baustelle_id] ? "Prio schlieÃŸen" : (isPrio ? "Prio Ã¤ndern" : "Prio setzen")}
                         </button>
                       </div>
                     </div>
@@ -497,6 +497,15 @@ export default function Durchgaenge(){
 
       {/* Blink-Keyframes */}
       <style>{`@keyframes blink { 50% { opacity:.35; } }`}</style>
-    </main>
+    {/** SWITCHBAR: Schnellwechsel **/}
+<nav className="mt-4">
+  <div className="flex flex-wrap gap-2 text-sm">
+    <Link className="border rounded px-3 py-1" href="/arbeitszeiten">Arbeitszeiten</Link>
+    <Link className="border rounded px-3 py-1" href="/einsaetzeMH">Einsätze MH</Link>
+    <Link className="border rounded px-3 py-1" href="/einsaetzeWD">Einsätze WD</Link>
+    <Link className="border rounded px-3 py-1" href="/einsaetzeBaut">Einsätze Baut</Link>
+  </div>
+</nav>
+</main>
   );
 }

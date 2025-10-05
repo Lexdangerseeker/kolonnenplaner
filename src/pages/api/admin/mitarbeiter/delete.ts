@@ -17,7 +17,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     const sb = getSupabaseAdmin();
 
-    // 1) verknüpfte Dokumente laden
+    // 1) verknÃƒÂ¼pfte Dokumente laden
     const dq = await sb
       .from("ma_dokument")
       .select("id, path")
@@ -26,24 +26,24 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     const paths = (dq.data || []).map((r: any) => r.path).filter(Boolean);
 
-    // 2) Storage-Dateien (optional) löschen
+    // 2) Storage-Dateien (optional) lÃƒÂ¶schen
     if (paths.length) {
       await sb.storage.from(BUCKET).remove(paths);
-      // Fehler hier nicht fatal für DB-Konsistenz
+      // Fehler hier nicht fatal fÃƒÂ¼r DB-Konsistenz
     }
 
-    // 3) Dokument-DB-Einträge löschen
+    // 3) Dokument-DB-EintrÃƒÂ¤ge lÃƒÂ¶schen
     await sb.from("ma_dokument").delete().eq("mitarbeiter_id", id);
 
-    // 4) Mitarbeiter löschen
+    // 4) Mitarbeiter lÃƒÂ¶schen
     const del = await sb.from("mitarbeiter").delete().eq("id", id);
     if (del.error) {
-      // FK-Verletzung (z.B. vorhandene Einsätze/Zeiten): 409 zurück
+      // FK-Verletzung (z.B. vorhandene EinsÃƒÂ¤tze/Zeiten): 409 zurÃƒÂ¼ck
       const code = (del.error as any).code;
       if (code === "23503") {
         return res.status(409).json({
           error:
-            "Mitarbeiter hat verknüpfte Daten (z. B. Zeiten/Einsätze) und kann nicht gelöscht werden. Bitte zuerst verknüpfte Daten entfernen oder Mitarbeiter inaktiv setzen.",
+            "Mitarbeiter hat verknÃƒÂ¼pfte Daten (z. B. Zeiten/EinsÃƒÂ¤tze) und kann nicht gelÃƒÂ¶scht werden. Bitte zuerst verknÃƒÂ¼pfte Daten entfernen oder Mitarbeiter inaktiv setzen.",
         });
       }
       throw del.error;

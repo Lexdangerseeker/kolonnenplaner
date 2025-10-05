@@ -95,7 +95,7 @@ export default function MitarbeiterEditPage() {
   }
 
   async function removeMitarbeiter() {
-    if (!confirm("Diesen Mitarbeiter wirklich löschen?")) return;
+    if (!confirm("Diesen Mitarbeiter wirklich lÃ¶schen?")) return;
     setErr(null); setMsg(null);
     try {
       const r = await fetch("/api/admin/mitarbeiter/delete", {
@@ -104,7 +104,7 @@ export default function MitarbeiterEditPage() {
         body: JSON.stringify({ id })
       });
       const js = await r.json().catch(()=> ({}));
-      if (!r.ok) throw new Error(js?.error || "Löschen fehlgeschlagen");
+      if (!r.ok) throw new Error(js?.error || "LÃ¶schen fehlgeschlagen");
       router.push("/admin/mitarbeiter");
     } catch (e:any) {
       setErr(e?.message || String(e));
@@ -152,7 +152,7 @@ export default function MitarbeiterEditPage() {
   }
 
   async function deleteDoc(doc_id: string) {
-    if (!confirm("Dokument löschen?")) return;
+    if (!confirm("Dokument lÃ¶schen?")) return;
     setErr(null); setMsg(null);
     try {
       const r = await fetch("/api/admin/mitarbeiter/docs/delete", {
@@ -161,8 +161,8 @@ export default function MitarbeiterEditPage() {
         body: JSON.stringify({ doc_id })
       });
       const js = await r.json().catch(()=> ({}));
-      if (!r.ok) throw new Error(js?.error || "Löschen fehlgeschlagen");
-      setMsg("Dokument gelöscht.");
+      if (!r.ok) throw new Error(js?.error || "LÃ¶schen fehlgeschlagen");
+      setMsg("Dokument gelÃ¶scht.");
       await load();
     } catch (e:any) {
       setErr(e?.message || String(e));
@@ -177,10 +177,10 @@ export default function MitarbeiterEditPage() {
       </div>
 
       <div className="text-sm">
-        <Link href="/admin/mitarbeiter" className="underline">← Zurück zur Liste</Link>
+        <Link href="/admin/mitarbeiter" className="underline">â† ZurÃ¼ck zur Liste</Link>
       </div>
 
-      {loading && <div>Lade…</div>}
+      {loading && <div>Ladeâ€¦</div>}
       {err && <div className="p-2 border rounded bg-red-50 text-sm">{err}</div>}
       {msg && <div className="p-2 border rounded bg-green-50 text-sm">{msg}</div>}
 
@@ -209,7 +209,7 @@ export default function MitarbeiterEditPage() {
 
             {/* Login-PIN */}
             <label className="grid gap-1">
-              <span className="text-sm">PIN (4–6 stellig)</span>
+              <span className="text-sm">PIN (4â€“6 stellig)</span>
               <input className="border rounded px-2 py-1" value={form.pin}
                 onChange={e=>setForm({ ...form, pin: e.target.value.replace(/\D/g,"").slice(0,6) })} />
             </label>
@@ -245,7 +245,7 @@ export default function MitarbeiterEditPage() {
 
             {/* Adresse */}
             <label className="grid gap-1">
-              <span className="text-sm">Straße</span>
+              <span className="text-sm">StraÃŸe</span>
               <input className="border rounded px-2 py-1" value={form.strasse}
                 onChange={e=>setForm({ ...form, strasse: e.target.value })} />
             </label>
@@ -265,14 +265,14 @@ export default function MitarbeiterEditPage() {
                 onChange={e=>setForm({ ...form, ort: e.target.value })} />
             </label>
 
-            {/* Persönlich */}
+            {/* PersÃ¶nlich */}
             <label className="grid gap-1">
               <span className="text-sm">Geburtsdatum</span>
               <input className="border rounded px-2 py-1" type="date" value={form.geburtsdatum || ""}
                 onChange={e=>setForm({ ...form, geburtsdatum: e.target.value })} />
             </label>
             <label className="grid gap-1 md:col-span-2">
-              <span className="text-sm">Führerschein-Klassen</span>
+              <span className="text-sm">FÃ¼hrerschein-Klassen</span>
               <input className="border rounded px-2 py-1" placeholder="z. B. B, BE, C1E" value={form.fuehrerschein_klassen}
                 onChange={e=>setForm({ ...form, fuehrerschein_klassen: e.target.value })} />
             </label>
@@ -302,7 +302,7 @@ export default function MitarbeiterEditPage() {
             </label>
             <label className="grid gap-1">
               <span className="text-sm">Notfall: Beziehung</span>
-              <input className="border rounded px-2 py-1" placeholder="z. B. Ehepartner, Vater, …" value={form.notfall_beziehung}
+              <input className="border rounded px-2 py-1" placeholder="z. B. Ehepartner, Vater, â€¦" value={form.notfall_beziehung}
                 onChange={e=>setForm({ ...form, notfall_beziehung: e.target.value })} />
             </label>
 
@@ -316,7 +316,7 @@ export default function MitarbeiterEditPage() {
             <div className="md:col-span-3 flex gap-2">
               <button className="border rounded px-3 py-1" type="submit">Speichern</button>
               <button className="border rounded px-3 py-1 text-red-700" type="button" onClick={removeMitarbeiter}>
-                Löschen
+                LÃ¶schen
               </button>
             </div>
           </form>
@@ -340,7 +340,7 @@ export default function MitarbeiterEditPage() {
                     <div className="min-w-0">
                       <div className="font-medium truncate">{d.name}</div>
                       <div className="opacity-70">
-                        {new Date(d.uploaded_at).toLocaleString()} · {(d.size_bytes ?? 0).toLocaleString()} Bytes
+                        {new Date(d.uploaded_at).toLocaleString()} Â· {(d.size_bytes ?? 0).toLocaleString()} Bytes
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -348,7 +348,7 @@ export default function MitarbeiterEditPage() {
                         <a className="underline" href={d.downloadUrl} target="_blank" rel="noreferrer">Download</a>
                       )}
                       <button className="border rounded px-3 py-1 text-red-700" onClick={()=>deleteDoc(d.id)}>
-                        Löschen
+                        LÃ¶schen
                       </button>
                     </div>
                   </li>
@@ -361,3 +361,4 @@ export default function MitarbeiterEditPage() {
     </main>
   );
 }
+

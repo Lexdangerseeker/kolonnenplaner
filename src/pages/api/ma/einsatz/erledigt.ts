@@ -30,7 +30,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(405).end();
     }
 
-    // 1) Mitarbeiter-Session prüfen
+    // 1) Mitarbeiter-Session prÃ¼fen
     const sess = verify(getCookie(req, "ma_sess") || undefined);
     if (!sess?.sub) {
       return res.status(401).json({ error: "Nicht eingeloggt." });
@@ -71,7 +71,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     const sb = getSupabaseAdmin();
 
-    // Hilfsfunktion: nächsten Termin errechnen
+    // Hilfsfunktion: nÃ¤chsten Termin errechnen
     const computeNextISO = (): string | null => {
       if (isISO(next_manual)) return next_manual;
       const r = Number(rhythmus_tage);
@@ -83,7 +83,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return null;
     };
 
-    // 3) Prüfen, ob erledigt für (baustelle_id, datum) bereits existiert
+    // 3) PrÃ¼fen, ob erledigt fÃ¼r (baustelle_id, datum) bereits existiert
     const exist = await sb
       .from("einsatz")
       .select("id", { count: "exact" })
@@ -99,10 +99,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
 
     if ((exist.count || 0) > 0) {
-      // ► Idempotentes Verhalten: vorhandene ID nehmen
+      // â–º Idempotentes Verhalten: vorhandene ID nehmen
       erledigtId = exist.data?.[0]?.id ?? null;
 
-      // trotzdem: nächsten geplanten Termin (falls nicht vorhanden) anlegen
+      // trotzdem: nÃ¤chsten geplanten Termin (falls nicht vorhanden) anlegen
       const nextISO = computeNextISO();
       if (nextISO) {
         const planExists = await sb
@@ -172,7 +172,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     erledigtId = ins.data?.id ?? null;
 
-    // 5) Optional nächsten geplanten Termin
+    // 5) Optional nÃ¤chsten geplanten Termin
     const nextISO = computeNextISO();
     if (nextISO) {
       const planExists = await sb

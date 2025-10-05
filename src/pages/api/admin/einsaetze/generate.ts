@@ -38,7 +38,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   const daysForward = Math.max(1, parseInt(String(req.query.daysForward ?? "60"), 10));
   const forceOne = String(req.query.forceOne ?? "") === "1";
 
-  // 1) Baustellen auswählen
+  // 1) Baustellen auswÃƒÂ¤hlen
   let bq = sb.from("baustelle")
     .select("id, name, nummer, aktiv, start_date, rhythm_days")
     .eq("aktiv", true);
@@ -68,7 +68,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     const lastDone = lastDoneQ.data?.datum || s.start_date || T0;
 
-    // existiert schon ein offener/geplanter künftiger?
+    // existiert schon ein offener/geplanter kÃƒÂ¼nftiger?
     const openQ = await sb.from("einsatz")
       .select("id, datum, status, time_von, time_bis")
       .eq("baustelle_id", s.id)

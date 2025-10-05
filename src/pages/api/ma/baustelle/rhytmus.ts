@@ -16,7 +16,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(405).end();
     }
 
-    // MA-Session prüfen (PIN-Login)
+    // MA-Session prÃ¼fen (PIN-Login)
     const sess = verify(getCookie(req, "ma_sess") || undefined);
     if (!sess) return res.status(401).json({ error: "Nicht angemeldet." });
 
@@ -33,7 +33,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (colCheck.error && /column .*rhythmus_tage/i.test(colCheck.error.message)) {
       return res.status(428).json({
         error:
-          "Spalte 'baustelle.rhythmus_tage' fehlt. Bitte SQL ausführen (siehe Anleitung).",
+          "Spalte 'baustelle.rhythmus_tage' fehlt. Bitte SQL ausfÃ¼hren (siehe Anleitung).",
       });
     }
 
@@ -43,7 +43,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       .eq("id", baustelle_id);
     if (upd.error) return res.status(502).json({ error: upd.error.message });
 
-    // Optionales Änderungsprotokoll – wenn es die Tabelle gibt
+    // Optionales Ã„nderungsprotokoll â€“ wenn es die Tabelle gibt
     const logTry = await sb
       .from("baustelle_log")
       .insert({

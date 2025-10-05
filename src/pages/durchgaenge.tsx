@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { getCrewSize, setCrewSize, getCrewName, setCrewName } from "@/lib/crewSize";
 

@@ -1,4 +1,4 @@
-﻿// src/pages/baustellen.tsx
+// src/pages/baustellen.tsx
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { supabase } from "../lib/supabaseBrowser";

@@ -1,4 +1,4 @@
-// src/pages/api/admin/mitarbeiter/docs/list.ts
+﻿// src/pages/api/admin/mitarbeiter/docs/list.ts
 export const runtime = "nodejs";
 
 import type { NextApiRequest, NextApiResponse } from "next";
@@ -30,7 +30,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     const items = q.data || [];
 
-    // Optional: gleich signierte Download-URLs (z. B. 60 Min gültig)
+    // Optional: gleich signierte Download-URLs (z. B. 60 Min gÃƒÆ’Ã‚Â¼ltig)
     const withUrls = await Promise.all(
       items.map(async (it: any) => {
         if (!it?.path) return { ...it, downloadUrl: null };
@@ -48,3 +48,4 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(500).json({ error: e?.message || String(e) });
   }
 }
+

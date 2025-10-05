@@ -14,7 +14,7 @@ type Mit = {
 };
 
 function fmtRel(iso?: string | null) {
-  if (!iso) return "—";
+  if (!iso) return "â€”";
   const d = new Date(iso);
   const diff = Date.now() - d.getTime();
   const s = Math.round(diff / 1000);
@@ -80,7 +80,7 @@ export default function AdminMitarbeiterPage() {
         body: JSON.stringify({ id, aktiv }),
       });
       const js = await r.json().catch(() => ({}));
-      if (!r.ok) throw new Error(js?.error || "Status ändern fehlgeschlagen");
+      if (!r.ok) throw new Error(js?.error || "Status Ã¤ndern fehlgeschlagen");
       await load();
     } catch (e: any) {
       alert(e?.message || String(e));
@@ -88,7 +88,7 @@ export default function AdminMitarbeiterPage() {
   }
 
   async function deleteMit(id: string) {
-    if (!confirm("Diesen Mitarbeiter wirklich löschen?")) return;
+    if (!confirm("Diesen Mitarbeiter wirklich lÃ¶schen?")) return;
     try {
       const r = await fetch("/api/admin/mitarbeiter/delete", {
         method: "POST",
@@ -97,12 +97,12 @@ export default function AdminMitarbeiterPage() {
       });
       const js = await r.json().catch(() => ({}));
       if (!r.ok) {
-        // 409 = verknüpfte Daten (FK)
+        // 409 = verknÃ¼pfte Daten (FK)
         if (r.status === 409) {
-          alert(js?.error || "Mitarbeiter kann nicht gelöscht werden. Bitte erst verknüpfte Daten entfernen oder Mitarbeiter inaktiv setzen.");
+          alert(js?.error || "Mitarbeiter kann nicht gelÃ¶scht werden. Bitte erst verknÃ¼pfte Daten entfernen oder Mitarbeiter inaktiv setzen.");
           return;
         }
-        throw new Error(js?.error || "Löschen fehlgeschlagen");
+        throw new Error(js?.error || "LÃ¶schen fehlgeschlagen");
       }
       await load();
     } catch (e: any) {
@@ -112,7 +112,7 @@ export default function AdminMitarbeiterPage() {
 
   useEffect(() => {
     load().catch(() => {});
-    const t = setInterval(load, 15_000); // Präsenz 15s refresh
+    const t = setInterval(load, 15_000); // PrÃ¤senz 15s refresh
     return () => clearInterval(t);
   }, []);
 
@@ -137,20 +137,20 @@ export default function AdminMitarbeiterPage() {
           <div className="ml-auto flex items-center gap-2">
             <input
               className="border rounded px-2 py-1 text-sm"
-              placeholder="Suchen (Name/Nachname)…"
+              placeholder="Suchen (Name/Nachname)â€¦"
               value={q}
               onChange={(e) => setQ(e.target.value)}
             />
             <button className="border rounded px-3 py-1 text-sm" onClick={load} disabled={loading}>
-              {loading ? "Aktualisiere…" : "Aktualisieren"}
+              {loading ? "Aktualisiereâ€¦" : "Aktualisieren"}
             </button>
           </div>
         </div>
 
         {err && <div className="p-4 text-sm text-red-700">Fehler: {err}</div>}
-        {!err && loading && <div className="p-4 text-sm">Lade…</div>}
+        {!err && loading && <div className="p-4 text-sm">Ladeâ€¦</div>}
         {!err && !loading && filtered.length === 0 && (
-          <div className="p-4 text-sm opacity-70">Keine Einträge.</div>
+          <div className="p-4 text-sm opacity-70">Keine EintrÃ¤ge.</div>
         )}
 
         {!err && !loading && filtered.length > 0 && (
@@ -172,16 +172,16 @@ export default function AdminMitarbeiterPage() {
                     {/* Online-Ampel */}
                     <td className="px-3 py-2">
                       <span
-                        title={m.last_seen ? `zuletzt vor ${fmtRel(m.last_seen)}` : "—"}
+                        title={m.last_seen ? `zuletzt vor ${fmtRel(m.last_seen)}` : "â€”"}
                         className={`inline-block w-3 h-3 rounded-full ${m.online ? "bg-green-500" : "bg-gray-300"}`}
                       />
                     </td>
 
                     {/* Name */}
-                    <td className="px-3 py-2">{m.name ?? "—"}</td>
-                    <td className="px-3 py-2">{m.nachname ?? "—"}</td>
+                    <td className="px-3 py-2">{m.name ?? "â€”"}</td>
+                    <td className="px-3 py-2">{m.nachname ?? "â€”"}</td>
 
-                    {/* PIN anzeigen/ändern */}
+                    {/* PIN anzeigen/Ã¤ndern */}
                     <td className="px-3 py-2">
                       <div className="flex items-center gap-2">
                         <input
@@ -229,7 +229,7 @@ export default function AdminMitarbeiterPage() {
                     <td className="px-3 py-2">
                       <div className="flex items-center gap-2 justify-end">
                         <Link className="underline" href={`/admin/mitarbeiter?id=${m.id}`}>
-                          Öffnen
+                          Ã–ffnen
                         </Link>
                         <Link className="underline" href={`/admin/mitarbeiter_edit?id=${m.id}`}>
                           Bearbeiten
@@ -238,7 +238,7 @@ export default function AdminMitarbeiterPage() {
                           className="border rounded px-2 py-1 text-xs text-red-700"
                           onClick={() => deleteMit(m.id)}
                         >
-                          Löschen
+                          LÃ¶schen
                         </button>
                       </div>
                     </td>

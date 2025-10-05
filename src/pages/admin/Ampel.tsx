@@ -14,7 +14,7 @@ function cmpISO(a?: string | null, b?: string | null) {
   return String(a ?? "").localeCompare(String(b ?? ""));
 }
 function de(iso?: string | null) {
-  if (!iso) return "—";
+  if (!iso) return "â€”";
   const [y,m,d] = iso.split("-");
   return `${d}.${m}.${y}`;
 }
@@ -44,7 +44,7 @@ type Baustelle = {
 type Einsatz = { baustelle_id: string; datum: string; status: string | null };
 type Row = {
   site: Baustelle;
-  first_date: string | null;   // min(start_date, frühester Einsatz)
+  first_date: string | null;   // min(start_date, frÃ¼hester Einsatz)
   last_done: string | null;    // letzter erledigter Einsatz (Fallback: start_date)
   next_due: string | null;     // last_done + rhythm_days
   color: string;               // Ampel-Farbe
@@ -73,7 +73,7 @@ export default function AdminAmpelPage() {
 
     const ids = sites.map(s => s.id);
 
-    // 2) Alle Einsätze dieser Baustellen (nur Datum + Status reicht)
+    // 2) Alle EinsÃ¤tze dieser Baustellen (nur Datum + Status reicht)
     const eq = await sb
       .from("einsatz")
       .select("baustelle_id, datum, status")
@@ -81,7 +81,7 @@ export default function AdminAmpelPage() {
     if (eq.error && eq.error.code !== "PGRST116") { setErr(eq.error.message); return; }
     const eins = (eq.data || []) as Einsatz[];
 
-    // Maps: frühester Einsatz, letzter erledigter Einsatz
+    // Maps: frÃ¼hester Einsatz, letzter erledigter Einsatz
     const earliest = new Map<string, string>();
     const lastDone = new Map<string, string>();
     for (const e of eins) {
@@ -115,7 +115,7 @@ export default function AdminAmpelPage() {
       out.push({ site: s, first_date: first, last_done: ld, next_due, color: col });
     }
 
-    // Sort: rot -> gelb -> grün, dann by next_due, dann nummer
+    // Sort: rot -> gelb -> grÃ¼n, dann by next_due, dann nummer
     const rank: Record<string, number> = { "#dc2626":0, "#f59e0b":1, "#16a34a":2 };
     out.sort((a,b) =>
       (rank[a.color]-rank[b.color]) ||
@@ -134,7 +134,7 @@ export default function AdminAmpelPage() {
       const r = await fetch(`/api/admin/einsaetze/generate?daysForward=90`, { method: "GET" });
       const js = await r.json();
       if (!r.ok) throw new Error(js?.error || "Fehler beim Generieren.");
-      setMsg(`Generiert: ${js?.count?.created ?? 0}, übersprungen: ${js?.count?.skipped ?? 0}`);
+      setMsg(`Generiert: ${js?.count?.created ?? 0}, Ã¼bersprungen: ${js?.count?.skipped ?? 0}`);
       await load();
     } catch(e:any) { setErr(e?.message || String(e)); }
     finally { setBusyGenAll(false); }
@@ -146,7 +146,7 @@ export default function AdminAmpelPage() {
       const r = await fetch(`/api/admin/einsaetze/generate?site=${encodeURIComponent(siteId)}&daysForward=90&forceOne=1`, { method: "GET" });
       const js = await r.json();
       if (!r.ok) throw new Error(js?.error || "Fehler beim Generieren.");
-      setMsg(`Baustelle: erstellt ${js?.count?.created ?? 0}, übersprungen ${js?.count?.skipped ?? 0}`);
+      setMsg(`Baustelle: erstellt ${js?.count?.created ?? 0}, Ã¼bersprungen ${js?.count?.skipped ?? 0}`);
       await load();
     } catch(e:any) { setErr(e?.message || String(e)); }
     finally { setBusySite(null); }
@@ -170,13 +170,13 @@ export default function AdminAmpelPage() {
   return (
     <main className="p-6 max-w-6xl mx-auto space-y-4">
       <header className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Baustellen · Ampel</h1>
+        <h1 className="text-2xl font-bold">Baustellen Â· Ampel</h1>
         <nav className="flex gap-3 text-sm">
           <Link href="/">Plan</Link>
           <Link href="/admin">Admin</Link>
           <Link href="/admin/mitarbeiter">Mitarbeiter</Link>
           <Link href="/baustellen">Baustellen</Link>
-          <Link href="/einsaetze">Einsätze</Link>
+          <Link href="/einsaetze">EinsÃ¤tze</Link>
           <Link href="/admin/statistik">Statistik</Link>
           <Link href="/admin/ampel">Ampel</Link>
         </nav>
@@ -192,9 +192,9 @@ export default function AdminAmpelPage() {
             className="border rounded px-3 py-1 text-sm hover:bg-black/5"
             onClick={genAll}
             disabled={busyGenAll}
-            title="Fehlende Einsätze (90 Tage) für alle aktiven Baustellen erzeugen"
+            title="Fehlende EinsÃ¤tze (90 Tage) fÃ¼r alle aktiven Baustellen erzeugen"
           >
-            {busyGenAll ? "Generiere…" : "Alle Termine generieren (90 Tage)"}
+            {busyGenAll ? "Generiereâ€¦" : "Alle Termine generieren (90 Tage)"}
           </button>
         </div>
 
@@ -209,26 +209,26 @@ export default function AdminAmpelPage() {
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <div className="text-sm font-medium">
-                        {s.nummer ? `${s.nummer} · ` : ""}{s.name}
+                        {s.nummer ? `${s.nummer} Â· ` : ""}{s.name}
                         {s.aktiv === false && (
                           <span className="ml-2 text-xs px-2 py-0.5 border rounded">inaktiv</span>
                         )}
                       </div>
                       <div className="text-xs opacity-80">
                         Erstes Datum: <strong>{de(r.first_date)}</strong>
-                        {" · "}Letzter Durchgang: <strong>{de(r.last_done)}</strong>
-                        {" · "}
-                        Rhythmus: <strong>{s.rhythm_days ?? "—"}{s.rhythm_days ? " Tage" : ""}</strong>
+                        {" Â· "}Letzter Durchgang: <strong>{de(r.last_done)}</strong>
+                        {" Â· "}
+                        Rhythmus: <strong>{s.rhythm_days ?? "â€”"}{s.rhythm_days ? " Tage" : ""}</strong>
                       </div>
                       <div className="text-xs mt-1">
-                        Nächste Fälligkeit: <strong>{de(r.next_due)}</strong>
+                        NÃ¤chste FÃ¤lligkeit: <strong>{de(r.next_due)}</strong>
                       </div>
                     </div>
 
                     <span
                       className="inline-block w-3.5 h-3.5 rounded-full border self-start"
                       style={{ background: r.color, borderColor: r.color }}
-                      title={`Ampel: ${r.color === "#dc2626" ? "Rot" : r.color==="#f59e0b" ? "Gelb" : "Grün"}`}
+                      title={`Ampel: ${r.color === "#dc2626" ? "Rot" : r.color==="#f59e0b" ? "Gelb" : "GrÃ¼n"}`}
                     />
                   </div>
 
@@ -239,7 +239,7 @@ export default function AdminAmpelPage() {
                       disabled={busySite === s.id}
                       title="Sofort einen Termin erzeugen (90 Tage Fenster)"
                     >
-                      {busySite === s.id ? "…" : "Termin generieren"}
+                      {busySite === s.id ? "â€¦" : "Termin generieren"}
                     </button>
 
                     {s.ampel_override === "red" ? (
@@ -256,7 +256,7 @@ export default function AdminAmpelPage() {
                         className="border rounded px-3 py-1 text-xs hover:bg-black/5"
                         onClick={() => setRed(s.id, true)}
                         disabled={busySite === s.id}
-                        title="Ampel manuell auf Rot setzen (Priorität)"
+                        title="Ampel manuell auf Rot setzen (PrioritÃ¤t)"
                       >
                         Ampel auf Rot setzen
                       </button>

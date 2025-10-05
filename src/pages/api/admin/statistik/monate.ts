@@ -1,4 +1,4 @@
-﻿import type { NextApiRequest, NextApiResponse } from "next";
+import type { NextApiRequest, NextApiResponse } from "next";
 
 /**
  * Liefert Monatszeiten (Soll/Ist/Delta) pro Mitarbeiter für ein Jahr.

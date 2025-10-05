@@ -1,0 +1,52 @@
+﻿import type { NextApiRequest, NextApiResponse } from "next";
+import { getSupabaseAdmin } from "../../../../lib/supabaseAdmin";
+const sb = getSupabaseAdmin();
+
+/**
+ * GET  -> Liste aus public.baustelle_winterdienst
+ * POST -> Insert in public.baustelle_winterdienst
+ * (keinerlei Zugriff auf "baustellen" / "baustelle" hier!)
+ */
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  try {
+    if (req.method === "GET") {
+      const { data, error } = await sb
+        .from("baustelle_winterdienst")
+        .select("id, projektnr, name, adresse, plz, ort, kolonne, reihenfolge, aktiv, hinweis, created_at")
+        .order("kolonne", { ascending: true })
+        .order("reihenfolge", { ascending: true })
+        .order("created_at", { ascending: true });
+
+      if (error) throw error;
+
+      // Fallback: aktiv null -> true (Anzeige unter "Aktive")
+      const items = (data || []).map((x: any) => ({ ...x, aktiv: x.aktiv !== false }));
+      return res.status(200).json({ items });
+    }
+
+    if (req.method === "POST") {
+      const b = (req.body || {}) as any;
+      const row = {
+        projektnr: b.projektnr ?? b.projekt ?? null,
+        name: (b.name ?? "").toString(),
+        adresse: b.adresse ?? null,
+        plz: b.plz ?? null,
+        ort: b.ort ?? null,
+        kolonne: b.kolonne === "" ? null : (b.kolonne == null ? null : Number(b.kolonne)),
+        reihenfolge: b.reihenfolge === "" ? null : (b.reihenfolge == null ? null : Number(b.reihenfolge)),
+        aktiv: b.aktiv === false ? false : true,
+        hinweis: b.hinweis ?? null,
+      };
+      if (!row.name) return res.status(400).json({ error: "name required" });
+
+      const { error } = await sb.from("baustelle_winterdienst").insert([row]);
+      if (error) throw error;
+      return res.status(200).json({ ok: true });
+    }
+
+    return res.status(405).json({ error: "Method not allowed" });
+  } catch (e: any) {
+    // explizit 500, damit keine irreführenden 400er aus Next auftauchen
+    return res.status(500).json({ error: e?.message || String(e) });
+  }
+}

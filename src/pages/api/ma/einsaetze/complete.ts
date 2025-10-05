@@ -1,4 +1,4 @@
-// src/pages/api/ma/einsaetze/complete.ts
+﻿// src/pages/api/ma/einsaetze/complete.ts
 export const runtime = "nodejs";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { getSupabaseAdmin } from "../../../../lib/supabaseAdmin";
@@ -80,7 +80,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     updatedId = ins.data!.id;
   }
 
-  // 4) Optional: nächsten geplanten Durchgang erzeugen
+  // 4) Optional: nÃ¤chsten geplanten Durchgang erzeugen
   if (autoPlanNext) {
     const nextDate = addDaysISO(String(date), Number(rhythmus_tage || 14));
     await sb.from("einsatz").insert({

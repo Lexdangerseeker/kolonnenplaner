@@ -1,4 +1,4 @@
-﻿// src/lib/storage.ts
+// src/lib/storage.ts
 import { supabase } from "./supabaseBrowser";
 
 /** Bild in den Bucket "baustellen" laden und einen Datensatz in "upload" schreiben. */

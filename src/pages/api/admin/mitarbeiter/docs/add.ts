@@ -1,4 +1,4 @@
-// src/pages/api/admin/mitarbeiter/docs/add.ts
+﻿// src/pages/api/admin/mitarbeiter/docs/add.ts
 export const runtime = "nodejs";
 
 import type { NextApiRequest, NextApiResponse } from "next";
@@ -28,13 +28,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const safe = file_name.replace(/[^A-Za-z0-9._-]/g, "_");
     const path = `ma/${mitarbeiter_id}/${stamp}_${safe}`;
 
-    // signierte Upload-URL (Client lädt direkt in Storage)
+    // signierte Upload-URL (Client lÃƒÆ’Ã‚Â¤dt direkt in Storage)
     const sig = await sb.storage.from(BUCKET).createSignedUploadUrl(path);
     if (sig.error || !sig.data?.url) {
       return res.status(500).json({ error: sig.error?.message || "Upload-URL fehlgeschlagen" });
     }
 
-    // Optional: DB-Stub anlegen (wird beim erfolgreichen Upload befüllt)
+    // Optional: DB-Stub anlegen (wird beim erfolgreichen Upload befÃƒÆ’Ã‚Â¼llt)
     // oder nach erfolgreichem Upload per separater Endpoint eintragen.
     // Hier: wir tragen gleich ein mit bekannten Meta-Daten.
     const ins = await sb
@@ -63,3 +63,4 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(500).json({ error: e?.message || String(e) });
   }
 }
+

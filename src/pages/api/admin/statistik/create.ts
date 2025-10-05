@@ -8,9 +8,9 @@ import { requireAdminBasicAuth } from "../_authMini";
  * Admin: Statistik anlegen (Stub/ready-to-use).
  * - Auth: Basic Auth (Admin)
  * - Methode: POST
- * - Vercel-tauglich, keine DB-Abhängigkeit erzwingt den Build
+ * - Vercel-tauglich, keine DB-AbhÃƒÂ¤ngigkeit erzwingt den Build
  *
- * Später: In den markierten Bereich kannst du echte Schreib-/Berechnungslogik einbauen.
+ * SpÃƒÂ¤ter: In den markierten Bereich kannst du echte Schreib-/Berechnungslogik einbauen.
  */
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (!requireAdminBasicAuth(req, res)) return;
@@ -24,17 +24,17 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   res.setHeader("Cache-Control", "no-store");
 
   try {
-    // Stellt sicher, dass die Supabase-Env korrekt ist (wir müssen hier noch nichts schreiben).
-    // Wenn du später DB-Schreiblogik brauchst, kannst du 'sb' direkt verwenden.
+    // Stellt sicher, dass die Supabase-Env korrekt ist (wir mÃƒÂ¼ssen hier noch nichts schreiben).
+    // Wenn du spÃƒÂ¤ter DB-Schreiblogik brauchst, kannst du 'sb' direkt verwenden.
     const sb = getSupabaseAdmin();
 
-    // Eingaben optional entgegennehmen (für zukünftige Logik)
+    // Eingaben optional entgegennehmen (fÃƒÂ¼r zukÃƒÂ¼nftige Logik)
     const body = req.body || {};
     const from = String(body.from || "").slice(0, 10) || null;
     const to   = String(body.to || "").slice(0, 10) || null;
     const scope = String(body.scope || "month"); // z.B. "month" | "range" | "all"
 
-    // ===== HIER KANN SPÄTER DEINE ECHTE ERZEUGUNGS-/SPEICHERLOGIK HIN =====
+    // ===== HIER KANN SPÃƒâ€žTER DEINE ECHTE ERZEUGUNGS-/SPEICHERLOGIK HIN =====
     // Beispiel (auskommentiert):
     // const ins = await sb.from("statistik_snapshots").insert({
     //   created_at: new Date().toISOString(),
@@ -46,10 +46,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     // if (ins.error) throw ins.error;
     // return res.status(201).json({ ok: true, snapshot: ins.data });
 
-    // Aktuell: Erfolgreiche No-Op-Antwort (lauffähig & build-sicher)
+    // Aktuell: Erfolgreiche No-Op-Antwort (lauffÃƒÂ¤hig & build-sicher)
     return res.status(201).json({
       ok: true,
-      message: "Statistik-Create-Endpoint bereit. Logik kann später ergänzt werden.",
+      message: "Statistik-Create-Endpoint bereit. Logik kann spÃƒÂ¤ter ergÃƒÂ¤nzt werden.",
       received: { scope, from, to },
     });
   } catch (e: any) {

@@ -56,7 +56,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     const ids = baustellen.map((b) => b.id);
 
-    // 2) Alle erledigten Einsätze im Zeitraum für diese Baustellen
+    // 2) Alle erledigten EinsÃƒÂ¤tze im Zeitraum fÃƒÂ¼r diese Baustellen
     const eq = await sb
       .from("einsatz")
       .select(
@@ -99,13 +99,13 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         if (!a.last_done || d > a.last_done) a.last_done = d;
       }
 
-      // Schnittgut summieren (robust: zwei mögliche Spaltennamen)
+      // Schnittgut summieren (robust: zwei mÃƒÂ¶gliche Spaltennamen)
       const m3 = Number.isFinite(Number(e.schnittgut_sum_m3))
         ? Number(e.schnittgut_sum_m3)
         : Number(e.schnittgut_m3) || 0;
       a.sum_schnitt_m3_total += m3;
 
-      // Work-Flags zählen
+      // Work-Flags zÃƒÂ¤hlen
       if (e.work_rs) a.work.rs++;
       if (e.work_hs) a.work.hs++;
       if (e.work_ss) a.work.ss++;

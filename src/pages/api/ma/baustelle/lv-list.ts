@@ -8,7 +8,7 @@ import { verify, getCookie } from "../../../../lib/maAuth";
 const BUCKET = "baustelle-dokumente";
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
-  // MA-Session prüfen
+  // MA-Session prÃ¼fen
   const sess = verify(getCookie(req, "ma_sess") || undefined);
   if (!sess?.sub) return res.status(401).json({ error: "Nicht eingeloggt" });
 

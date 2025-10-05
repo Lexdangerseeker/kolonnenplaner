@@ -1,4 +1,4 @@
-﻿export const LS_KEY = "kolonne_size_v1";
+export const LS_KEY = "kolonne_size_v1";
 export const LS_KEY_NAME = "kolonne_name_v1";
 
 export function getCrewSize(): number | null {

@@ -8,7 +8,7 @@ import { verify, getCookie } from "../../../../lib/maAuth";
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== "POST") return res.status(405).end();
 
-  // Tages-Login aus Cookie prüfen
+  // Tages-Login aus Cookie prÃ¼fen
   const sess = verify(getCookie(req, "ma_sess") || undefined);
   if (!sess?.sub) return res.status(401).json({ error: "Nicht eingeloggt" });
 
@@ -27,8 +27,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
   const sb = getSupabaseAdmin();
 
-  // Titel + Note bauen (Mitarbeitername für Nachweis)
-  const title = "Zusätzliche Arbeiten";
+  // Titel + Note bauen (Mitarbeitername fÃ¼r Nachweis)
+  const title = "ZusÃ¤tzliche Arbeiten";
   const noteParts = [];
   if (material_text && String(material_text).trim()) {
     noteParts.push(`Material: ${String(material_text).trim()}`);

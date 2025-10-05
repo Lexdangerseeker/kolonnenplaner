@@ -1,4 +1,4 @@
-// src/pages/api/admin/mitarbeiter/docs/delete.ts
+﻿// src/pages/api/admin/mitarbeiter/docs/delete.ts
 export const runtime = "nodejs";
 
 import type { NextApiRequest, NextApiResponse } from "next";
@@ -22,10 +22,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (q.error) throw q.error;
     const path = q.data?.path as string | null;
 
-    // Storage löschen (falls vorhanden)
+    // Storage lÃƒÆ’Ã‚Â¶schen (falls vorhanden)
     if (path) { await sb.storage.from(BUCKET).remove([path]); }
 
-    // DB löschen
+    // DB lÃƒÆ’Ã‚Â¶schen
     const del = await sb.from("ma_dokument").delete().eq("id", id);
     if (del.error) throw del.error;
 
@@ -34,3 +34,4 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(500).json({ error: e?.message || String(e) });
   }
 }
+

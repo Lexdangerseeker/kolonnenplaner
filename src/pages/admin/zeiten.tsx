@@ -41,7 +41,7 @@ export default function AdminZeitenHeute() {
       setErr(null);
       setLoading(true);
 
-      // Alle Arbeitszeit-Einträge HEUTE, inkl. Relation zur Baustelle
+      // Alle Arbeitszeit-EintrÃ¤ge HEUTE, inkl. Relation zur Baustelle
       const { data, error } = await sb
         .from("einsatz_arbeitszeit")
         .select(
@@ -100,7 +100,7 @@ export default function AdminZeitenHeute() {
   useEffect(() => {
     load();
 
-    // Echtzeit-Refresh, falls heute Einträge reinkommen/ändern
+    // Echtzeit-Refresh, falls heute EintrÃ¤ge reinkommen/Ã¤ndern
     const ch = sb
       .channel("rt-einsatz-arbeitszeit-heute")
       .on(
@@ -126,12 +126,12 @@ export default function AdminZeitenHeute() {
   return (
     <main className="p-6 max-w-6xl mx-auto space-y-6">
       <header className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold">Statistik · Heute</h1>
+        <h1 className="text-2xl font-bold">Statistik Â· Heute</h1>
         <nav className="text-sm flex gap-3">
           <Link className="underline" href="/">Start</Link>
           <Link className="underline" href="/baustellen">Baustellen</Link>
-          <Link className="underline" href="/einsaetze">Einsätze</Link>
-          <Link className="underline" href="/einsaetzeMA">Einsätze (MA)</Link>
+          <Link className="underline" href="/einsaetze">EinsÃ¤tze</Link>
+          <Link className="underline" href="/einsaetzeMA">EinsÃ¤tze (MA)</Link>
         </nav>
       </header>
 
@@ -145,7 +145,7 @@ export default function AdminZeitenHeute() {
             onClick={() => load()}
             disabled={loading}
           >
-            {loading ? "Aktualisiere…" : "Aktualisieren"}
+            {loading ? "Aktualisiereâ€¦" : "Aktualisieren"}
           </button>
         </div>
 
@@ -156,7 +156,7 @@ export default function AdminZeitenHeute() {
         )}
 
         {!err && loading && (
-          <div className="p-4 text-sm">Lade…</div>
+          <div className="p-4 text-sm">Ladeâ€¦</div>
         )}
 
         {!err && !loading && agg.length === 0 && (
@@ -173,8 +173,8 @@ export default function AdminZeitenHeute() {
                   <th className="text-left px-3 py-2">Baustelle</th>
                   <th className="text-right px-3 py-2">Zeit gesamt (h)</th>
                   <th className="text-right px-3 py-2">Personen gesamt</th>
-                  <th className="text-right px-3 py-2">Schnittgut (m³)</th>
-                  <th className="text-right px-3 py-2 opacity-70"># Einträge</th>
+                  <th className="text-right px-3 py-2">Schnittgut (mÂ³)</th>
+                  <th className="text-right px-3 py-2 opacity-70"># EintrÃ¤ge</th>
                 </tr>
               </thead>
               <tbody>
@@ -182,8 +182,8 @@ export default function AdminZeitenHeute() {
                   <tr key={r.baustelle_id} className="border-t">
                     <td className="px-3 py-2">
                       <div className="font-medium">
-                        {r.nummer ? `${r.nummer} · ` : ""}
-                        {r.name ?? "—"}
+                        {r.nummer ? `${r.nummer} Â· ` : ""}
+                        {r.name ?? "â€”"}
                       </div>
                     </td>
                     <td className="px-3 py-2 text-right font-mono">
@@ -227,7 +227,7 @@ export default function AdminZeitenHeute() {
       <section className="rounded-xl border">
         <div className="px-4 py-3 border-b font-semibold">Rohdaten (heute)</div>
         {rows.length === 0 ? (
-          <div className="p-4 text-sm opacity-70">Keine Einträge.</div>
+          <div className="p-4 text-sm opacity-70">Keine EintrÃ¤ge.</div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
@@ -237,15 +237,15 @@ export default function AdminZeitenHeute() {
                   <th className="text-left px-2 py-2">Datum</th>
                   <th className="text-right px-2 py-2">h</th>
                   <th className="text-right px-2 py-2">Pers.</th>
-                  <th className="text-right px-2 py-2">m³</th>
+                  <th className="text-right px-2 py-2">mÂ³</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.id} className="border-t">
                     <td className="px-2 py-2">
-                      {(r.baustelle?.nummer ? `${r.baustelle.nummer} · ` : "") +
-                        (r.baustelle?.name ?? "—")}
+                      {(r.baustelle?.nummer ? `${r.baustelle.nummer} Â· ` : "") +
+                        (r.baustelle?.name ?? "â€”")}
                     </td>
                     <td className="px-2 py-2">{r.datum}</td>
                     <td className="px-2 py-2 text-right font-mono">

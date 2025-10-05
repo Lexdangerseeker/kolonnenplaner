@@ -47,7 +47,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     for (const r of rows) {
       const id = r.baustelle_id as string;
-      const cur = map.get(id) || { baustelle_id: id, nummer: r.baustelle?.[0]?.nummer ?? r.baustelle?.nummer ?? null, name: r.baustelle?.[0]?.name ?? r.baustelle?.name ?? "—", einsaetze: 0, dauer_hours: 0, mitarbeiterstunden: 0, entsorgung_m3: 0, extras_count: 0 };
+      const cur = map.get(id) || { baustelle_id: id, nummer: r.baustelle?.[0]?.nummer ?? r.baustelle?.nummer ?? null, name: r.baustelle?.[0]?.name ?? r.baustelle?.name ?? "Ã¢â‚¬â€", einsaetze: 0, dauer_hours: 0, mitarbeiterstunden: 0, entsorgung_m3: 0, extras_count: 0 };
       cur.einsaetze += 1;
       const base = (Number.isFinite(r.dauer_hours) && r.dauer_hours != null ? Number(r.dauer_hours) : diffHM(r.time_von, r.time_bis));
       const eff = Math.max(0, base - Number(r.pause_min || 0)/60);
@@ -59,7 +59,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     }
     for (const ex of extras) {
       const id = ex.baustelle_id as string; if (!id) continue;
-      const cur = map.get(id) || { baustelle_id: id, nummer: null, name: "—", einsaetze: 0, dauer_hours: 0, mitarbeiterstunden: 0, entsorgung_m3: 0, extras_count: 0 };
+      const cur = map.get(id) || { baustelle_id: id, nummer: null, name: "Ã¢â‚¬â€", einsaetze: 0, dauer_hours: 0, mitarbeiterstunden: 0, entsorgung_m3: 0, extras_count: 0 };
       const m3 = Number(ex.qty_m3 || 0); if (Number.isFinite(m3)) cur.entsorgung_m3 += m3;
       cur.extras_count += 1;
       map.set(id, cur);
@@ -70,10 +70,10 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const wb = XLSX.utils.book_new();
     const aoaOverview = [
       ["Von", from, "Bis", to], [],
-      ["Nr.", "Baustelle", "Einsätze", "Stunden (eff.)", "MA-Std (eff.)", "Entsorgung (m³)", "Extras"],
+      ["Nr.", "Baustelle", "EinsÃƒÂ¤tze", "Stunden (eff.)", "MA-Std (eff.)", "Entsorgung (mÃ‚Â³)", "Extras"],
       ...overview.map((r)=>[ r.nummer ?? "", r.name, r.einsaetze, Math.round(r.dauer_hours*100)/100, Math.round(r.mitarbeiterstunden*100)/100, Math.round(r.entsorgung_m3*100)/100, r.extras_count ])
     ];
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoaOverview), "Übersicht");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoaOverview), "ÃƒÅ“bersicht");
 
     const detailEinsaetze = rows.map((r)=> {
       const base = (Number.isFinite(r.dauer_hours) && r.dauer_hours != null ? Number(r.dauer_hours) : diffHM(r.time_von, r.time_bis));
@@ -92,9 +92,9 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         "MA-Std (eff.)": Math.round(ma*100)/100,
       };
     });
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(detailEinsaetze), "Einsätze");
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(detailEinsaetze), "EinsÃƒÂ¤tze");
 
-    const detailExtras = extras.map((x)=>({ Datum: x.datum, Titel: x.title ?? "", Notiz: x.note ?? "", "Zeit von": x.time_von ?? "", "Zeit bis": x.time_bis ?? "", "Entsorgung (m³)": Number(x.qty_m3 || 0), Baustelle_ID: x.baustelle_id ?? "" }));
+    const detailExtras = extras.map((x)=>({ Datum: x.datum, Titel: x.title ?? "", Notiz: x.note ?? "", "Zeit von": x.time_von ?? "", "Zeit bis": x.time_bis ?? "", "Entsorgung (mÃ‚Â³)": Number(x.qty_m3 || 0), Baustelle_ID: x.baustelle_id ?? "" }));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(detailExtras), "Extras");
 
     const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" });

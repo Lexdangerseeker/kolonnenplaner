@@ -26,7 +26,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(405).end();
     }
 
-    // Nur eingeloggte Mitarbeitende dürfen das setzen
+    // Nur eingeloggte Mitarbeitende dÃ¼rfen das setzen
     await requireSession(req);
 
     const { baustelle_id, datum } = (req.body || {}) as {
@@ -54,7 +54,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(200).json({ ok: true, already: true, id: check.data.id, datum: day });
     }
 
-    // 2) Neutralen Eintrag anlegen, der alle Constraints erfüllt
+    // 2) Neutralen Eintrag anlegen, der alle Constraints erfÃ¼llt
     const SAFE_FROM = "07:30";
     const SAFE_TO = "07:30"; // gleiche Zeit => 0 h
 
@@ -67,7 +67,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
         time_von: SAFE_FROM,
         time_bis: SAFE_TO,
-        crew_size: 1,               // erfüllt "crew_size" Checks
+        crew_size: 1,               // erfÃ¼llt "crew_size" Checks
 
         // neutrale Summen/Flags (nur bekannte Spalten!)
         dauer_hours: 0,

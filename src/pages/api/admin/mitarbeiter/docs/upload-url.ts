@@ -1,4 +1,4 @@
-// src/pages/api/admin/mitarbeiter/docs/upload-url.ts
+﻿// src/pages/api/admin/mitarbeiter/docs/upload-url.ts
 export const runtime = "nodejs";
 
 import type { NextApiRequest, NextApiResponse } from "next";
@@ -8,7 +8,7 @@ import { requireAdminBasicAuth } from "../../_authMini";
 const BUCKET = "ma-dokumente";
 
 /**
- * Gibt eine signierte Upload-URL für den Storage zurück
+ * Gibt eine signierte Upload-URL fÃƒÆ’Ã‚Â¼r den Storage zurÃƒÆ’Ã‚Â¼ck
  * und legt gleichzeitig einen DB-Eintrag in ma_dokument an.
  * Body: { id: string (mitarbeiter_id), file_name: string, mime?: string, note?: string }
  */
@@ -36,7 +36,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     const safe = file_name.replace(/[^A-Za-z0-9._-]/g, "_");
     const path = `ma/${mitarbeiter_id}/${stamp}_${safe}`;
 
-    // signierte Upload-URL (Client lädt direkt in Storage)
+    // signierte Upload-URL (Client lÃƒÆ’Ã‚Â¤dt direkt in Storage)
     const sig = await sb.storage.from(BUCKET).createSignedUploadUrl(path);
     if (sig.error || !sig.data?.url) {
       return res.status(500).json({ error: sig.error?.message || "Upload-URL fehlgeschlagen" });
@@ -69,3 +69,4 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return res.status(500).json({ error: e?.message || String(e) });
   }
 }
+

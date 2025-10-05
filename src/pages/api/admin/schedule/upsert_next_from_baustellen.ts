@@ -91,7 +91,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
       const nextISO = addDaysISO(baseISO, interval);
 
-      // 2) Existierende offene Einsätze der Baustelle holen
+      // 2) Existierende offene EinsÃƒÂ¤tze der Baustelle holen
       const existing = await sb
         .from("einsatz")
         .select("id, datum, time_von, status")
@@ -111,11 +111,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       const targetTimeVon = "07:00";
       const targetTimeBis = "15:30";
 
-      // 3) Prüfen, ob genau dieser nächste bereits da ist
+      // 3) PrÃƒÂ¼fen, ob genau dieser nÃƒÂ¤chste bereits da ist
       const found = list.find((r) => r.datum === nextISO && r.time_von === targetTimeVon);
 
       if (found) {
-        // Alle anderen offenen löschen
+        // Alle anderen offenen lÃƒÂ¶schen
         const toDelete = list.filter((r) => r.id !== found.id).map((r) => r.id);
         if (toDelete.length) {
           const del = await sb.from("einsatz").delete().in("id", toDelete);
@@ -125,7 +125,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
           out.replaced += toDelete.length;
         }
       } else {
-        // Nicht vorhanden: alle offenen löschen und genau einen neuen anlegen
+        // Nicht vorhanden: alle offenen lÃƒÂ¶schen und genau einen neuen anlegen
         if (list.length) {
           const del = await sb.from("einsatz").delete().in("id", list.map((r) => r.id));
           if (del.error) {

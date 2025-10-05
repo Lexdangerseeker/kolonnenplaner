@@ -1,4 +1,4 @@
-﻿import { useState, useMemo } from "react";
+import { useState, useMemo } from "react";
 function times() {
   const out: string[] = [];
   for (let h = 0; h < 24; h++) {

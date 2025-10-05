@@ -41,7 +41,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     if (typeof to   !== "undefined") row.to   = to   ? String(to).slice(0, 10)   : null;
 
     if (Object.keys(row).length === 0) {
-      return res.status(400).json({ error: "Keine Felder zum Aktualisieren übergeben." });
+      return res.status(400).json({ error: "Keine Felder zum Aktualisieren ÃƒÂ¼bergeben." });
     }
 
     try {
@@ -56,7 +56,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
         if ((up.error as any).code === "42P01") {
           return res.status(200).json({
             ok: true,
-            message: "Tabelle 'statistik_snapshots' ist (noch) nicht angelegt – Update übersprungen.",
+            message: "Tabelle 'statistik_snapshots' ist (noch) nicht angelegt Ã¢â‚¬â€œ Update ÃƒÂ¼bersprungen.",
             skipped: true,
           });
         }
@@ -69,7 +69,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       if (code === "42P01") {
         return res.status(200).json({
           ok: true,
-          message: "Tabelle 'statistik_snapshots' ist (noch) nicht angelegt – Update übersprungen.",
+          message: "Tabelle 'statistik_snapshots' ist (noch) nicht angelegt Ã¢â‚¬â€œ Update ÃƒÂ¼bersprungen.",
           skipped: true,
         });
       }

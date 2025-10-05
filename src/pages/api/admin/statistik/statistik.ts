@@ -27,7 +27,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   try {
     const sb = getSupabaseAdmin();
 
-    // Versuchen zu lesen – wenn Tabelle fehlt (42P01), einfach leere Liste liefern
+    // Versuchen zu lesen Ã¢â‚¬â€œ wenn Tabelle fehlt (42P01), einfach leere Liste liefern
     let items: any[] = [];
     try {
       const q = await sb

@@ -1,4 +1,4 @@
-﻿// src/pages/api/schedule/plan_year.ts
+// src/pages/api/schedule/plan_year.ts
 import type { NextApiRequest, NextApiResponse } from "next";
 import { createClient } from "@supabase/supabase-js";
 
